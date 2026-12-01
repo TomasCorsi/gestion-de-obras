@@ -9,7 +9,7 @@ export type CbteTipo =
   | "FA_A" | "FA_B" | "FA_C"
   | "NC_A" | "NC_B" | "NC_C"
   | "ND_A" | "ND_B" | "ND_C"
-  | "RECIBO" | "TICKET"
+  | "RECIBO" | "TICKET" | "FA_X" | "NC_X"
   | "FA_CPA_A" | "FA_CPA_B" | "FA_CPA_C" | "NC_CPA" | "ND_CPA" | "OTRO";
 
 export type CbteEstado = "borrador" | "confirmado" | "anulado" | "pagado" | "parcial";
@@ -111,6 +111,11 @@ export interface ContabComprobante {
   estado: CbteEstado;
   es_venta: boolean;
   observaciones: string | null;
+  cae?: string | null;
+  cae_vto?: string | null;
+  condicion_venta?: "contado" | "plazo" | null;
+  plazo_dias?: number | null;
+  referencia_cliente?: string | null;
   asiento_id: string | null;
   confirmado_at: string | null;
   created_at: string;
@@ -334,7 +339,7 @@ export const useSaveComprobante = () => {
     mutationFn: async (params: { cbte: Partial<ContabComprobante>; items: Partial<ContabCbteItem>[] }) => {
       const { cbte, items } = params;
       const payload: any = { ...cbte };
-      ["fecha_vto","tercero_id","obra_id","maquinaria_id","observaciones","empresa_id","letra","orden_compra_id"].forEach((k) => {
+      ["fecha_vto","tercero_id","obra_id","maquinaria_id","observaciones","empresa_id","letra","orden_compra_id","cae","cae_vto","condicion_venta","referencia_cliente"].forEach((k) => {
         if (payload[k] === "") payload[k] = null;
       });
       if (!cbte.es_venta && Object.prototype.hasOwnProperty.call(cbte, 'orden_compra_id')) {
@@ -554,6 +559,7 @@ export const useIvaMes = (anio: number, mes: number, esVenta: boolean) =>
         .select("*, tercero:contab_terceros(razon_social,cuit,condicion_iva)")
         .eq("es_venta", esVenta)
         .neq("estado", "anulado")
+        .not("tipo", "in", "(FA_X,NC_X)") // comprobantes X (sin CAE) no son fiscales
         .gte("fecha", desde)
         .lte("fecha", hasta)
         .order("fecha");

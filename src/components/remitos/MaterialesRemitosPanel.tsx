@@ -1,3 +1,4 @@
+import { useRemitosFacturados, pasaFiltroFactura, type EstadoFactura } from "@/hooks/useRemitosFacturados";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
@@ -250,6 +251,8 @@ export function MaterialesRemitosPanel() {
   const [unidadF, setUnidadF] = useUrlState<string>({ key: "mat_uni", defaultValue: "" });
   const { clientes } = useClientes();
   const [estadoLiq, setEstadoLiq] = useUrlState<string>({ key: "mat_liq", defaultValue: "" });
+  const [factMat, setFactMat] = useUrlState<string>({ key: "mat_fact", defaultValue: "" });
+  const { data: factMatMap } = useRemitosFacturados("material");
   const [alerta, setAlerta] = useUrlState<string>({ key: "mat_alerta", defaultValue: "" });
 
   const { data: remitos = [], isLoading } = useQuery<Row[]>({
@@ -327,7 +330,7 @@ export function MaterialesRemitosPanel() {
   }, [remitos, items, matName, obraName, provName, maqName, choferName, search, desde, hasta, obraF, clienteF, materialF, sectorF, provF, unidadF, clienteName, obraCliente]);
 
   const filasControl = useMemo(() => filasBase.map((f) => ({ id: f.remito.id, cliente: String(f.d.Cliente || ""), obra: String(f.d["Obra destino"] || ""), importe: Number(f.d.Importe) || 0, liquidado: f.remito.liquidado })), [filasBase]);
-  const filas = useMemo(() => { const ok = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alerta as AlertaRemito); return filasBase.filter((f) => ok.has(f.remito.id)); }, [filasBase, filasControl, estadoLiq, alerta]);
+  const filas = useMemo(() => { const ok = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alerta as AlertaRemito); return filasBase.filter((f) => ok.has(f.remito.id) && pasaFiltroFactura(factMatMap, f.remito.id, factMat as EstadoFactura)); }, [filasBase, filasControl, estadoLiq, alerta, factMat, factMatMap]);
   const controlPorId = useMemo(() => { const m: Record<string, { importe: number; obra: string }> = {}; filasControl.forEach((f) => { m[f.id] ||= { importe: 0, obra: f.obra }; m[f.id].importe += f.importe; }); return m; }, [filasControl]);
   const total = filas.reduce((s, f) => s + Number(f.d.Importe), 0);
   const cols = ["Fecha", "N° Remito", "Cliente", "Movimiento", "Proveedor", "Obra origen", "Obra destino", "Sector de obra", "Transporte", "Chofer", "Material", "Cantidad", "Unidad", "Precio unit.", "Importe", "Observaciones"];
@@ -474,7 +477,7 @@ export function MaterialesRemitosPanel() {
         <div className="w-32"><Pick label="Unidad" value={unidadF} onChange={setUnidadF} options={uniOpts} /></div>
         {(search || desde || hasta || clienteF || obraF || materialF || provF || unidadF) && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteF(""); setObraF(""); setMaterialF(""); setProvF(""); setUnidadF(""); }}>Limpiar filtros</Button>}
       </div>
-      <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} />
+      <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} factura={factMat} onFactura={setFactMat} />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">{filas.length} renglones · Total {money(total)}</span>
         <div className="flex-1" />

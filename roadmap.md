@@ -58,3 +58,7 @@
 - [ ] Datos fiscales de empresa y plan de cuentas validado. Bloqueo: datos del contador.
 - [ ] Fases futuras: cuentas corrientes, Libro Banco, retenciones/percepciones, circuito NC, cierre de ejercicio, apertura 01/08/2027, exportaciones legales.
 - [ ] Confirmar con el contador: significado de columna Mon. y cuentas automáticas compras (421190) y percepciones (114103)
+## Ventas (modelo CONTAD)
+- [x] Factura X / NC X sin CAE, fuera del Libro IVA.
+- [x] Condición de venta con vencimiento automático, CAE manual, referencia del cliente, cuentas del asiento al pie.
+- [x] Asociar remitos (viajes, materiales, máquinas) a la factura y filtro Facturados/Sin facturar en Remitos.

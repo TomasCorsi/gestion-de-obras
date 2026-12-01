@@ -1,3 +1,4 @@
+import { useRemitosFacturados, pasaFiltroFactura, type EstadoFactura } from "@/hooks/useRemitosFacturados";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,6 +77,8 @@ export function MaquinasRemitosPanel() {
   const [desde, setDesde] = useUrlState<string>({ key: "maq_desde", defaultValue: "" });
   const [hasta, setHasta] = useUrlState<string>({ key: "maq_hasta", defaultValue: "" });
   const [estadoLiq, setEstadoLiq] = useUrlState<string>({ key: "maq_liq", defaultValue: "" });
+  const [factMaq, setFactMaq] = useUrlState<string>({ key: "maq_fact", defaultValue: "" });
+  const { data: factMaqMap } = useRemitosFacturados("maquina");
   const [alerta, setAlerta] = useUrlState<string>({ key: "maq_alerta", defaultValue: "" });
   const draftKey = user ? `remito_maquinas_draft_${user.id}` : null;
   useEffect(() => {
@@ -119,7 +122,7 @@ export function MaquinasRemitosPanel() {
     (!maqFilter || receiptLines(r).some(l => l.maquinaria_id === maqFilter)) && (!unidadFilter || receiptLines(r).some(l => l.unidad === unidadFilter)) && (!search.trim() || receiptLines(r).some((l, i) => Object.values(display(r, l, i)).join(" ").toLowerCase().includes(search.trim().toLowerCase()))));
   const filasControl = filteredBase.map(r => ({ id: r.id, cliente: labelOf(clienteOptions, clienteDe(r)), obra: labelOf(obraOptions, r.obra_id), importe: receiptLines(r).reduce((s, l) => s + importeMaquinaLinea(l), 0), liquidado: r.liquidado }));
   const idsOk = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alerta as AlertaRemito);
-  const filtered = filteredBase.filter(r => idsOk.has(r.id));
+  const filtered = filteredBase.filter(r => idsOk.has(r.id) && pasaFiltroFactura(factMaqMap, r.id, factMaq as EstadoFactura));
   const total = filtered.reduce((sum, r) => sum + receiptLines(r).reduce((s, l) => s + importeMaquinaLinea(l), 0), 0);
   const cols = ["Fecha", "N° Remito", "Renglón", "Cliente", "Obra", "Máquina", "Cantidad", "Unidad", "Precio unit.", "Importe", "Operador", "Nota máquina", "Observaciones"] as const;
   const setLine = (index: number, patch: Partial<MaquinaLineaInput>) => setLineas(prev => prev.map((l, i) => i === index ? { ...l, ...patch } : l));
@@ -183,7 +186,7 @@ export function MaquinasRemitosPanel() {
       <div className="w-36"><Lookup label="Se cobra por" value={unidadFilter} options={UNIDAD_OPTS} onChange={setUnidadFilter} /></div>
       {(search || desde || hasta || clienteFilter || obraFilter || maqFilter || unidadFilter) && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteFilter(""); setObraFilter(""); setMaqFilter(""); setUnidadFilter(""); }}>Limpiar filtros</Button>}
     </div>
-    <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} />
+    <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} factura={factMaq} onFactura={setFactMaq} />
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-muted-foreground">{filtered.length} remitos · Total {money(total)}</span>
       <div className="flex-1" />

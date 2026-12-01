@@ -1,4 +1,6 @@
 import { opcionObra, opcionMaquina } from "@/lib/contabSelectorOptions";
+import { VentaRemitosPanel, cargarAsociados, sincronizarRemitos, claveRemito } from "./VentaRemitosPanel";
+import { esTipoX, vencimientoPorPlazo, remitosARenglones, type RemitoPendiente } from "@/lib/ventas";
 import { CompraOcPanel } from './CompraOcPanel';
 import { asociarOc, type OcSnapshot } from '@/lib/compraOc';
 import type { OrdenCompraWithRelations } from '@/hooks/useOrdenesCompra';
@@ -51,6 +53,8 @@ const TIPOS_VENTA: { v: CbteTipo; l: string }[] = [
   { v: "ND_A", l: "Nota de Débito A" },
   { v: "ND_B", l: "Nota de Débito B" },
   { v: "ND_C", l: "Nota de Débito C" },
+  { v: "FA_X", l: "Factura X (sin CAE)" },
+  { v: "NC_X", l: "Nota de Crédito X (sin CAE)" },
   { v: "RECIBO", l: "Recibo" },
   { v: "TICKET", l: "Ticket" },
 ];
@@ -153,6 +157,43 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
   const [ocSnapshot, setOcSnapshot] = useState<OcSnapshot | null>(null);
   const [moneda, setMoneda] = useState('ARS');
   const [cotizacion, setCotizacion] = useState(1);
+  const [condicion, setCondicion] = useState<"contado" | "plazo">("contado");
+  const [plazoDias, setPlazoDias] = useState(30);
+  const [cae, setCae] = useState("");
+  const [caeVto, setCaeVto] = useState("");
+  const [referencia, setReferencia] = useState("");
+  const [remitosAsoc, setRemitosAsoc] = useState<RemitoPendiente[]>([]);
+  const esX = esVenta && esTipoX(tipo);
+  const { data: remitosOrig = [] } = useQuery({
+    queryKey: ["venta_remitos_asoc", comprobanteId], enabled: esVenta && !!comprobanteId,
+    queryFn: () => cargarAsociados(comprobanteId!),
+  });
+  useEffect(() => { setRemitosAsoc(remitosOrig); }, [remitosOrig]);
+  const { data: cuentasCfg = [] } = useQuery({
+    queryKey: ["contab_cuentas_config_nombres"], enabled: esVenta,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("contab_cuentas_config").select("clave, cuenta:contab_plan_cuentas(codigo,nombre)");
+      if (error) throw error;
+      return (data ?? []) as { clave: string; cuenta: { codigo: string; nombre: string } | null }[];
+    },
+  });
+  const cambiarTipo = (t: CbteTipo) => {
+    setTipo(t);
+    if (esVenta && esTipoX(t)) {
+      setItems((a) => a.map((i) => ({ ...i, alicuota_iva: 0, iva: 0 })));
+      setPercIva(0); setPercIibb(0); setPercOtras(0); setCae(""); setCaeVto("");
+    }
+  };
+  const fijarVto = (f: string, c: "contado" | "plazo", d: number) => setFechaVto(vencimientoPorPlazo(f, c, d));
+  const agregarRemitos = (rs: RemitoPendiente[], agrupar: boolean) => {
+    const nuevos = remitosARenglones(rs, agrupar).map((r) => {
+      const neto = +(r.cantidad * r.precio_unit).toFixed(2), ali = esX ? 0 : 21;
+      return { ...blankItem(), descripcion: r.descripcion, cantidad: r.cantidad, precio_unit: r.precio_unit, neto, alicuota_iva: ali, iva: +(neto * ali / 100).toFixed(2), obra_id: r.obra_id, maquinaria_id: r.maquinaria_id };
+    });
+    setItems((a) => [...a.filter((i) => i.id || i.descripcion || i.neto), ...nuevos]);
+    setRemitosAsoc((a) => [...a, ...rs]);
+    if (rs.some((r) => !r.importe)) toast.warning("Hay remitos sin precio: completá el precio en sus renglones.");
+  };
   const proveedorActual = delRol.find(m => m.tercero_id === terceroId)?.maestro_id ?? '';
   const elegirOc = (o: OrdenCompraWithRelations | null, copiar: boolean) => {
     if (!o) { setOcId(''); setOcSnapshot(null); setItems(a => a.map(i => ({...i,oc_linea_id:null}))); return; }
@@ -212,6 +253,8 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
       setPercOtras(+existing.perc_otras);
       setOcId(existing.orden_compra_id ?? ''); setOcSnapshot(existing.oc_snapshot ?? null);
       setMoneda(existing.moneda); setCotizacion(+existing.cotizacion);
+      setCondicion(existing.condicion_venta ?? "contado"); setPlazoDias(existing.plazo_dias ?? 30);
+      setCae(existing.cae ?? ""); setCaeVto(existing.cae_vto ?? ""); setReferencia(existing.referencia_cliente ?? "");
     }
   }, [existing]);
 
@@ -275,7 +318,11 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
     { cab: { tipo, punto_venta: puntoVenta, numero, fecha, fecha_vto: fechaVto || null, tercero_id: terceroId || null, obra_id: obraId || null,
         maquinaria_id: maqId || null, observaciones, perc_iva: percIva, perc_iibb: percIibb, perc_otras: percOtras }, items },
   ), [existing, existingItems, tipo, puntoVenta, numero, fecha, fechaVto, terceroId, obraId, maqId, observaciones, percIva, percIibb, percOtras, items]);
-  const dirty = !!existing && (pendientes.length > 0 || ocId !== (existing.orden_compra_id ?? '') || moneda !== existing.moneda || cotizacion !== +existing.cotizacion || items.some((i,k) => (i.oc_linea_id ?? null) !== (existingItems[k]?.oc_linea_id ?? null)));
+  const ventaDirty = esVenta && !!existing && (
+    (existing.cae ?? "") !== cae || (existing.cae_vto ?? "") !== caeVto || (existing.referencia_cliente ?? "") !== referencia ||
+    (existing.condicion_venta ?? "contado") !== condicion || (condicion === "plazo" && (existing.plazo_dias ?? 30) !== plazoDias) ||
+    remitosAsoc.map(claveRemito).sort().join() !== remitosOrig.map(claveRemito).sort().join());
+  const dirty = !!existing && (ventaDirty || pendientes.length > 0 || ocId !== (existing.orden_compra_id ?? '') || moneda !== existing.moneda || cotizacion !== +existing.cotizacion || items.some((i,k) => (i.oc_linea_id ?? null) !== (existingItems[k]?.oc_linea_id ?? null)));
   const permisos = permisosComprobante({ tipo: existing?.tipo ?? "", etapa, guardado: !!existing && !dirty, puedeCargar: true });
   const incompatibles = useMemo(() => existing ? problemasCompatibilidad({
     tipo: existing.tipo, items: existingItems.map((i) => ({ id: i.id, neto: +i.neto })), repartos, vinculos,
@@ -310,7 +357,12 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
           obra_id: obraId || null,
           maquinaria_id: maqId || null,
           observaciones,
-          ...(!esVenta ? {orden_compra_id:ocId || null} : {}),
+          ...(!esVenta ? {orden_compra_id:ocId || null} : {
+            letra: esX ? "X" : null,
+            condicion_venta: condicion, plazo_dias: condicion === "plazo" ? plazoDias : null,
+            cae: esX ? null : (cae.trim() || null), cae_vto: esX ? null : (caeVto || null),
+            referencia_cliente: referencia.trim() || null,
+          }),
           moneda,
           cotizacion,
         } as any,
@@ -328,6 +380,10 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
           maquinaria_id: i.maquinaria_id,
         })),
       });
+      if (esVenta && id) {
+        try { await sincronizarRemitos(id, remitosAsoc); qc.invalidateQueries({ queryKey: ["venta_remitos_asoc", id] }); }
+        catch (e: any) { setErrorGuardado(`Comprobante guardado, pero no se pudieron asociar los remitos: ${e.message}`); }
+      }
       if (!comprobanteId) setCreadoId(id);
       // Releer desde la base todo lo que depende del comprobante antes de rehabilitar operaciones.
       await Promise.all(["contab_cbte_one", "contab_cbte_items", "contab_repartos", "contab_vinculos", "contab_asiento_cbte", "contab_docs_op"]
@@ -369,7 +425,7 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-3">
             <Label>Tipo</Label>
-            <Select value={tipo} onValueChange={(v) => setTipo(v as CbteTipo)} disabled={!!isReadOnly}>
+            <Select value={tipo} onValueChange={(v) => cambiarTipo(v as CbteTipo)} disabled={!!isReadOnly}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {tipos.map((t) => <SelectItem key={t.v} value={t.v}>{t.l}</SelectItem>)}
@@ -386,7 +442,7 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
           </div>
           <div className="col-span-2">
             <Label>Fecha</Label>
-            <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} disabled={!!isReadOnly} />
+            <Input type="date" value={fecha} onChange={(e) => { setFecha(e.target.value); if (esVenta) fijarVto(e.target.value, condicion, plazoDias); }} disabled={!!isReadOnly} />
           </div>
           <div className="col-span-3">
             <Label>Vencimiento</Label>
@@ -433,6 +489,28 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
             </Select>
           </div>
         </div>
+
+        {esVenta && (
+          <div className="grid grid-cols-12 gap-3 mt-3">
+            <div className="col-span-3">
+              <Label>Condición de venta</Label>
+              <Select value={condicion} onValueChange={(v) => { const c = v as "contado" | "plazo"; setCondicion(c); fijarVto(fecha, c, plazoDias); }} disabled={!!isReadOnly}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="contado">Contado</SelectItem><SelectItem value="plazo">A plazo</SelectItem></SelectContent>
+              </Select>
+            </div>
+            {condicion === "plazo" && <div className="col-span-2"><Label>Días</Label>
+              <Input type="number" min={0} max={365} value={plazoDias} onChange={(e) => { setPlazoDias(+e.target.value); fijarVto(fecha, condicion, +e.target.value); }} disabled={!!isReadOnly} /></div>}
+            <div className="col-span-3"><Label>O.C. / Presupuesto del cliente</Label>
+              <Input value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="Opcional" disabled={!!isReadOnly} /></div>
+            {esX ? (
+              <div className="col-span-4 flex items-end"><p className="text-xs text-muted-foreground">Factura X: comprobante interno sin CAE, sin IVA ni percepciones; no va al Libro IVA Ventas.</p></div>
+            ) : <>
+              <div className="col-span-2"><Label>CAE</Label><Input value={cae} onChange={(e) => setCae(e.target.value.replace(/\D/g, "").slice(0, 14))} placeholder="Opcional" disabled={!!isReadOnly} /></div>
+              <div className="col-span-2"><Label>Vto. CAE</Label><Input type="date" value={caeVto} onChange={(e) => setCaeVto(e.target.value)} disabled={!!isReadOnly} /></div>
+            </>}
+          </div>
+        )}
 
         {!esVenta && (tipo.startsWith('FA_CPA_') || !!ocId) && <>
           <CompraOcPanel proveedorId={proveedorActual} ocId={ocId} snapshot={ocSnapshot} items={items} cbteId={comprobanteId} editable={!isReadOnly} dirty={dirty} contabilizado={etapa === 'contabilizado'} onElegir={elegirOc} />
@@ -493,7 +571,7 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
                     </td>
                     <td className="px-1 py-1 text-right tabular-nums">{it.neto.toFixed(2)}</td>
                     <td className="px-1 py-1">
-                      <Select value={String(it.alicuota_iva)} onValueChange={(v) => updateItem(idx, { alicuota_iva: +v })} disabled={!!isReadOnly}>
+                      <Select value={String(it.alicuota_iva)} onValueChange={(v) => updateItem(idx, { alicuota_iva: +v })} disabled={!!isReadOnly || esX}>
                         <SelectTrigger className="h-7"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="0">0%</SelectItem>
@@ -560,6 +638,9 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
           {!existing && <p className="mt-1 text-xs text-muted-foreground">Guardá el comprobante para habilitar repartos y vínculos.</p>}
         </div>
 
+        {esVenta && <VentaRemitosPanel obraId={obraId} cbteId={comprobanteId} editable={!isReadOnly} asociados={remitosAsoc}
+          onAgregar={agregarRemitos} onQuitar={(r) => setRemitosAsoc((a) => a.filter((x) => claveRemito(x) !== claveRemito(r)))} />}
+
         {/* TOTALES */}
         <div className="grid grid-cols-12 gap-3 mt-4">
           <div className="col-span-6">
@@ -569,12 +650,21 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
           <div className="col-span-6 space-y-1 text-sm">
             <div className="flex justify-between"><span>Subtotal Neto</span><span className="tabular-nums">{totales.subtotalNeto.toFixed(2)}</span></div>
             <div className="flex justify-between"><span>IVA</span><span className="tabular-nums">{totales.subtotalIva.toFixed(2)}</span></div>
-            <div className="grid grid-cols-3 gap-2 my-2">
+            {!esX && <div className="grid grid-cols-3 gap-2 my-2">
               <div><Label className="text-xs">Perc. IVA</Label><Input type="number" value={percIva} onChange={(e) => setPercIva(+e.target.value)} disabled={!!isReadOnly} className="h-7" /></div>
               <div><Label className="text-xs">Perc. IIBB</Label><Input type="number" value={percIibb} onChange={(e) => setPercIibb(+e.target.value)} disabled={!!isReadOnly} className="h-7" /></div>
               <div><Label className="text-xs">Otras perc.</Label><Input type="number" value={percOtras} onChange={(e) => setPercOtras(+e.target.value)} disabled={!!isReadOnly} className="h-7" /></div>
-            </div>
+            </div>}
             <div className="flex justify-between text-base font-bold border-t pt-2"><span>TOTAL {moneda}</span><span className="tabular-nums">{totales.total.toFixed(2)}</span></div>
+            {esVenta && cuentasCfg.length > 0 && (
+              <div className="mt-2 rounded border bg-muted/30 p-2 text-xs space-y-0.5" aria-label="Cuentas del asiento">
+                <p className="font-medium text-muted-foreground">Cuentas del asiento</p>
+                {([["deudores", "Contra cuenta"], ["ventas", "Ventas (si el renglón no tiene cuenta)"], ...(esX ? [] : [["iva_df", "IVA"], ["percepciones", "Percepciones"]])] as [string, string][]).map(([k, l]) => {
+                  const c = cuentasCfg.find((x) => x.clave === k)?.cuenta;
+                  return <div key={k} className="flex justify-between gap-2"><span>{l}</span><span className="font-mono">{c ? `${c.codigo} · ${c.nombre}` : "sin configurar"}</span></div>;
+                })}
+              </div>
+            )}
           </div>
         </div>
 

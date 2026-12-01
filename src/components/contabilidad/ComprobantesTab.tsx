@@ -1,3 +1,4 @@
+import { esTipoX } from "@/lib/ventas";
 import { useMemo, useState } from "react";
 import { Plus, FileText, Trash2, CheckCircle2, Ban, Edit3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ const TIPO_LABEL: Record<CbteTipo, string> = {
   FA_A: "Factura A", FA_B: "Factura B", FA_C: "Factura C",
   NC_A: "N. Crédito A", NC_B: "N. Crédito B", NC_C: "N. Crédito C",
   ND_A: "N. Débito A", ND_B: "N. Débito B", ND_C: "N. Débito C",
-  RECIBO: "Recibo", TICKET: "Ticket",
+  RECIBO: "Recibo", TICKET: "Ticket", FA_X: "Factura X", NC_X: "N. Crédito X",
   FA_CPA_A: "Factura Compra A", FA_CPA_B: "Factura Compra B", FA_CPA_C: "Factura Compra C",
   NC_CPA: "NC Compra", ND_CPA: "ND Compra", OTRO: "Otro",
 };
@@ -141,7 +142,7 @@ export function ComprobantesTab({ esVenta, terceroId }: { esVenta: boolean; terc
                   return (
                     <tr key={c.id} className="border-t hover:bg-muted/30">
                       <td className="px-3 py-2 whitespace-nowrap">{fmtDate(c.fecha)}</td>
-                      <td className="px-3 py-2">{TIPO_LABEL[c.tipo]}</td>
+                      <td className="px-3 py-2">{TIPO_LABEL[c.tipo]}{esTipoX(c.tipo) && <Badge variant="outline" className="ml-1 text-[10px]">sin CAE</Badge>}</td>
                       <td className="px-3 py-2 whitespace-nowrap font-mono">
                         {String(c.punto_venta).padStart(5, "0")}-{String(c.numero).padStart(8, "0")}
                       </td>

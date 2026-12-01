@@ -17,3 +17,5 @@
 - Client receipts with several values (multiple cheques, ARS+USD) store one contab_pagos row plus ordered contab_pago_valores lines saved via a transactional function; one ledger entry per receipt with one debit per value, and cheques are tracked from those lines so no separate receipt document is needed.
 - Remito work-site sectors are stored per obra in their own list and saved as text on travel/material receipts, mirroring material types; this keeps sectors scoped to each obra without touching existing receipt rules.
 - Invoice-less expenses live as an admin-only tab inside Registro de Compras reusing GastosGeneralesTab; the old compras/gastos link redirects there, so there is one location per function.
+- Sales invoices link remitos through contab_cbte_remitos (one row per remito, unique per remito, freed by trigger on annulment); remito tables stay untouched so liquidation rules are unaffected.
+- X-type sales vouchers (FA_X/NC_X) carry no CAE, VAT or perceptions (DB check) and are excluded from fiscal VAT books via shared helpers in src/lib/ventas.ts.

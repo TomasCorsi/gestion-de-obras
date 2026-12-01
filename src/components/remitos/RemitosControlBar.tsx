@@ -14,10 +14,12 @@ interface Props {
   onEstado: (v: EstadoLiquidacion) => void;
   alerta: AlertaRemito;
   onAlerta: (v: AlertaRemito) => void;
+  factura?: string;
+  onFactura?: (v: string) => void;
 }
 
 /** Totales del período, alertas sin precio/obra y filtro de liquidación (comunes a los 3 tipos). */
-export function RemitosControlBar({ filas, estado, onEstado, alerta, onAlerta }: Props) {
+export function RemitosControlBar({ filas, estado, onEstado, alerta, onAlerta, factura, onFactura }: Props) {
   const r = useMemo(() => resumenControl(filas), [filas]);
   const toggle = (a: AlertaRemito) => onAlerta(alerta === a ? "" : a);
   const Lista = ({ items }: { items: { nombre: string; total: number; remitos: number }[] }) => (
@@ -63,6 +65,16 @@ export function RemitosControlBar({ filas, estado, onEstado, alerta, onAlerta }:
             <SelectItem value="liquidado">Liquidados</SelectItem>
           </SelectContent>
         </Select>
+        {onFactura && (
+          <Select value={factura || "todos"} onValueChange={(v) => onFactura(v === "todos" ? "" : v)}>
+            <SelectTrigger className="h-9 w-44" aria-label="Estado de facturación"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Facturados y no</SelectItem>
+              <SelectItem value="facturado">Facturados</SelectItem>
+              <SelectItem value="sin_facturar">Sin facturar</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
         <Popover>
           <PopoverTrigger asChild><Button variant="outline" size="sm" className="h-9"><BarChart3 className="h-4 w-4 mr-1" />Ver por cliente / obra</Button></PopoverTrigger>
           <PopoverContent className="w-80" align="end">

@@ -1,3 +1,4 @@
+import { useRemitosFacturados, pasaFiltroFactura, type EstadoFactura } from "@/hooks/useRemitosFacturados";
 import { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import { format, parseISO } from "date-fns";
 import { MainLayout } from "@/components/layout/MainLayout";
@@ -324,6 +325,8 @@ export default function Remitos() {
 
   const [estadoLiq, setEstadoLiq] = useUrlState<string>({ key: "via_liq", defaultValue: "" });
   const [alertaVia, setAlertaVia] = useUrlState<string>({ key: "via_alerta", defaultValue: "" });
+  const [factVia, setFactVia] = useUrlState<string>({ key: "via_fact", defaultValue: "" });
+  const { data: factViaMap } = useRemitosFacturados("viaje");
   const filteredBase = useMemo(
     () => applyMatchers(baseRemitos as RemitoWithRelations[]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,10 +343,10 @@ export default function Remitos() {
     [filteredBase, itemsMap]
   );
   const filteredRemitos = useMemo(() => {
-    if (!estadoLiq && !alertaVia) return filteredBase;
+    if (!estadoLiq && !alertaVia && !factVia) return filteredBase;
     const ok = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alertaVia as AlertaRemito);
-    return filteredBase.filter(r => ok.has(r.id));
-  }, [filteredBase, filasControl, estadoLiq, alertaVia]);
+    return filteredBase.filter(r => ok.has(r.id) && pasaFiltroFactura(factViaMap, r.id, factVia as EstadoFactura));
+  }, [filteredBase, filasControl, estadoLiq, alertaVia, factVia, factViaMap]);
 
   // Conteos por opción, calculados sobre el resto de filtros activos
   const conteos = useMemo(() => {
@@ -985,7 +988,7 @@ export default function Remitos() {
       </div>
 
       <div className="mb-4">
-        <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alertaVia as AlertaRemito} onAlerta={setAlertaVia} />
+        <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alertaVia as AlertaRemito} onAlerta={setAlertaVia} factura={factVia} onFactura={setFactVia} />
       </div>
 
       {/* Read-only Grid */}

@@ -309,6 +309,13 @@
       "when": 1795712017146,
       "tag": "0043_compras_oc_revision_firma",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796138013180,
+      "tag": "0044_ventas_factura_x_remitos",
+      "breakpoints": true
     }
   ]
 }
