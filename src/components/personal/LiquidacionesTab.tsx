@@ -31,6 +31,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { estadoPlanillaPago, pagosListos, type EstadoPlanillaPago } from "@/lib/planillaPagos";
 
 type BancoDestino = "galicia" | "santander";
 type ModalidadPago = "mensual" | "quincenal" | "vacaciones";
@@ -39,7 +41,7 @@ interface LiquidacionRow {
   legajo: string;
   nombreArchivo: string;
   importe: number;
-  status: "listo" | "sin_cuenta" | "no_encontrado" | "modalidad_incorrecta";
+  status: EstadoPlanillaPago;
   empleado?: PersonalDB;
 }
 
@@ -123,6 +125,16 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
   const [fileName, setFileName] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const showProcessedRows = (processedRows: LiquidacionRow[]) => {
+    setRows(processedRows);
+    const inactivos = processedRows.filter(row => row.status === "inactivo").length;
+    if (inactivos > 0) {
+      toast.warning(`${inactivos} registro(s) de empleados inactivos excluidos del pago`);
+    } else {
+      toast.success(`Se procesaron ${processedRows.length} registros`);
+    }
+  };
+
   const isExcelFile = (fileName: string): boolean => {
     const ext = fileName.toLowerCase().split('.').pop();
     return ext === 'xlsx' || ext === 'xls';
@@ -179,19 +191,7 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
         // Find employee by legajo
         const empleado = personal.find(p => p.legajo === legajo);
 
-        let status: LiquidacionRow["status"] = "no_encontrado";
-        if (empleado) {
-          // Verificar que la modalidad coincida (excepto para vacaciones que acepta cualquiera)
-          const empleadoModalidad = empleado.modalidad_pago || "mensual";
-          const skipModalidadCheck = modalidadesSeleccionadas.includes("vacaciones");
-          if (!skipModalidadCheck && !modalidadesSeleccionadas.includes(empleadoModalidad as ModalidadPago)) {
-            status = "modalidad_incorrecta";
-          } else if (empleado.numero_cuenta) {
-            status = "listo";
-          } else {
-            status = "sin_cuenta";
-          }
-        }
+        const status = estadoPlanillaPago(empleado, modalidadesSeleccionadas);
 
         processedRows.push({
           legajo,
@@ -207,8 +207,7 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
         return;
       }
 
-      setRows(processedRows);
-      toast.success(`Se procesaron ${processedRows.length} registros`);
+      showProcessedRows(processedRows);
     } catch (error) {
       toast.error("Error al procesar el archivo Excel");
       console.error(error);
@@ -283,19 +282,7 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
       // Find employee by legajo
       const empleado = personal.find(p => p.legajo === legajo);
 
-      let status: LiquidacionRow["status"] = "no_encontrado";
-      if (empleado) {
-        // Verificar que la modalidad coincida (excepto para vacaciones que acepta cualquiera)
-        const empleadoModalidad = empleado.modalidad_pago || "mensual";
-        const skipModalidadCheck = modalidadesSeleccionadas.includes("vacaciones");
-        if (!skipModalidadCheck && !modalidadesSeleccionadas.includes(empleadoModalidad as ModalidadPago)) {
-          status = "modalidad_incorrecta";
-        } else if (empleado.numero_cuenta) {
-          status = "listo";
-        } else {
-          status = "sin_cuenta";
-        }
-      }
+      const status = estadoPlanillaPago(empleado, modalidadesSeleccionadas);
 
       processedRows.push({
         legajo,
@@ -311,8 +298,7 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
       return;
     }
 
-    setRows(processedRows);
-    toast.success(`Se procesaron ${processedRows.length} registros`);
+    showProcessedRows(processedRows);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -349,7 +335,7 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
   };
 
   const generateExcel = () => {
-    const readyRows = rows.filter(r => r.status === "listo");
+    const readyRows = pagosListos(rows);
     if (readyRows.length === 0) {
       toast.error("No hay registros listos para generar la planilla");
       return;
@@ -409,14 +395,14 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
   };
 
   const stats = {
-    listos: rows.filter(r => r.status === "listo").length,
+    listos: pagosListos(rows).length,
+    inactivos: rows.filter(r => r.status === "inactivo").length,
     sinCuenta: rows.filter(r => r.status === "sin_cuenta").length,
     noEncontrado: rows.filter(r => r.status === "no_encontrado").length,
     modalidadIncorrecta: rows.filter(r => r.status === "modalidad_incorrecta").length,
   };
 
-  const totalImporte = rows
-    .filter(r => r.status === "listo")
+  const totalImporte = pagosListos(rows)
     .reduce((sum, r) => sum + r.importe, 0);
 
   return (
@@ -517,11 +503,27 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
       </div>
 
       {/* Results */}
+      {stats.inactivos > 0 && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Empleados inactivos excluidos ({stats.inactivos})</AlertTitle>
+          <AlertDescription>
+            <p>No se incluyen en el total a pagar ni en el archivo para el banco.</p>
+            <ul className="mt-2 space-y-1">
+              {rows.filter(row => row.status === "inactivo").map((row, index) => (
+                <li key={`${row.legajo}-${index}`}>
+                  Legajo {row.legajo} — {`${row.empleado?.nombre || ""} ${row.empleado?.apellido || ""}`.trim() || row.nombreArchivo}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
       {rows.length > 0 && (
         <div className="card-industrial overflow-hidden">
           {/* Summary Bar */}
           <div className="p-4 border-b border-border bg-muted/30 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-green-500" />
                 <span className="text-sm text-foreground">{stats.listos} listos</span>
@@ -538,6 +540,12 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-orange-500" />
                   <span className="text-sm text-foreground">{stats.modalidadIncorrecta} modalidad incorrecta</span>
+                </div>
+              )}
+              {stats.inactivos > 0 && (
+                <div className="flex items-center gap-2 text-destructive">
+                  <XCircle className="w-4 h-4" />
+                  <span className="text-sm">{stats.inactivos} inactivos excluidos</span>
                 </div>
               )}
             </div>
@@ -591,6 +599,12 @@ export function LiquidacionesTab({ personal }: LiquidacionesTabProps) {
                     ${row.importe.toLocaleString("es-AR", { minimumFractionDigits: 2 })}
                   </TableCell>
                   <TableCell>
+                    {row.status === "inactivo" && (
+                      <Badge variant="destructive">
+                        <XCircle className="w-3 h-3 mr-1" />
+                        Inactivo · Excluido
+                      </Badge>
+                    )}
                     {row.status === "listo" && (
                       <Badge className="bg-green-500/20 text-green-400 border-green-500/30">
                         <CheckCircle className="w-3 h-3 mr-1" />
