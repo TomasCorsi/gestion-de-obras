@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getPersonalErrorMessage } from "@/lib/personalErrors";
 
 export type RolPersonal = "capataz" | "maquinista" | "chofer" | "administrativo" | "ayudante" | "sereno" | "mecanico" | "topografo" | "repartidor_calecita";
 export type ModalidadPago = "mensual" | "quincenal";
@@ -156,11 +157,7 @@ export function usePersonal() {
     },
     onError: (error: any) => {
       console.error("Error creating personal:", error);
-      if (error.code === '23505') {
-        toast.error("El número de cuenta bancaria ya está registrado por otro empleado.");
-      } else {
-        toast.error("Error al crear personal: " + (error.message || ""));
-      }
+      toast.error(getPersonalErrorMessage(error, "crear"));
     },
   });
 
@@ -197,11 +194,7 @@ export function usePersonal() {
     },
     onError: (error: any) => {
       console.error("Error updating personal:", error);
-      if (error.code === '23505') {
-        toast.error("El número de cuenta bancaria ya está registrado por otro empleado.");
-      } else {
-        toast.error("Error al actualizar personal: " + (error.message || ""));
-      }
+      toast.error(getPersonalErrorMessage(error, "actualizar"));
     },
   });
 
