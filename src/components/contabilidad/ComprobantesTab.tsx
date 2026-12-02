@@ -1,6 +1,7 @@
 import { esTipoX } from "@/lib/ventas";
 import { useMemo, useState } from "react";
-import { Plus, FileText, Trash2, CheckCircle2, Ban, Edit3 } from "lucide-react";
+import { Plus, FileText, Trash2, CheckCircle2, Ban, Edit3, FileDown } from "lucide-react";
+import { descargarFacturaPdf } from "@/utils/descargarFacturaPdf";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +163,11 @@ export function ComprobantesTab({ esVenta, terceroId }: { esVenta: boolean; terc
                         <Button size="icon" variant="ghost" onClick={() => handleEdit(c)} title="Ver / editar">
                           <Edit3 className="w-4 h-4" />
                         </Button>
+                        {esVenta && (
+                          <Button size="icon" variant="ghost" onClick={() => descargarFacturaPdf(c.id)} title="Descargar PDF" aria-label="Descargar PDF">
+                            <FileDown className="w-4 h-4" />
+                          </Button>
+                        )}
                         {c.estado === "borrador" && !c.asiento_id && (
                           <Button size="icon" variant="ghost" onClick={() => confirmar.mutate(c.id)} title="Generar asiento borrador">
                             <CheckCircle2 className="w-4 h-4 text-green-600" />

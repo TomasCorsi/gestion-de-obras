@@ -20,3 +20,4 @@
 - Invoice-less expenses live as an admin-only tab inside Registro de Compras reusing GastosGeneralesTab; the old compras/gastos link redirects there, so there is one location per function.
 - Sales invoices link remitos through contab_cbte_remitos (one row per remito, unique per remito, freed by trigger on annulment); remito tables stay untouched so liquidation rules are unaffected.
 - X-type sales vouchers (FA_X/NC_X) carry no CAE, VAT or perceptions (DB check) and are excluded from fiscal VAT books via shared helpers in src/lib/ventas.ts.
+- Sales invoice PDFs are generated client-side from the stored voucher snapshot (fiscal data, items, linked remitos) via a lazily loaded jsPDF generator; AFIP QR only when a CAE exists and never for X vouchers, so the PDF mirrors exactly what was recorded.

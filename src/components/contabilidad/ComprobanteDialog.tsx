@@ -8,7 +8,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { FichaRapidaDialog } from "./FichaRapidaDialog";
 import { useTercerosEstado, type TerceroEstado } from "@/hooks/useTercerosFiscal";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, SplitSquareHorizontal, Sparkles } from "lucide-react";
+import { Plus, Trash2, SplitSquareHorizontal, Sparkles, FileDown } from "lucide-react";
+import { descargarFacturaPdf } from "@/utils/descargarFacturaPdf";
 import { ImportFacturaProveedorDialog, type ParsedOrdenCompra } from "@/components/proveedores/ImportFacturaProveedorDialog";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -681,6 +682,11 @@ export function ComprobanteDialog({ open, onClose, comprobanteId: idInicial, esV
           </div>
         )}
         <DialogFooter>
+          {esVenta && comprobanteId && (
+            <Button variant="outline" disabled={dirty} title={dirty ? "Guardá los cambios antes de descargar" : undefined} onClick={() => descargarFacturaPdf(comprobanteId)}>
+              <FileDown className="w-4 h-4 mr-2" />PDF
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
           {permisosBase.generar && (
             <Button variant="secondary" onClick={() => { if(existing) generar.mutate({ cbteId: existing.id, regenerar: false }); }} disabled={generar.isPending || !permisos.generar || bloqueoAsiento} title={dirty ? MSG_CAMBIOS_PENDIENTES : undefined}>
