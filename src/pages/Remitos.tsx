@@ -606,7 +606,7 @@ export default function Remitos() {
     { v: "materiales", l: "Remitos de materiales" },
     { v: "maquinas", l: "Remitos de máquinas" },
     { v: "cantera", l: "Remitos cantera" },
-  ];
+  ].filter((t) => !isFranco || t.v === "cantera");
   const TipoTabs = () => (
     <div className="mb-4 flex flex-wrap items-center gap-2">
     <div className="inline-flex flex-wrap rounded-lg border border-border bg-card p-1">
@@ -673,12 +673,13 @@ export default function Remitos() {
     );
   }
 
-  if (tipoRemito === "materiales" || tipoRemito === "maquinas" || tipoRemito === "cantera") {
+  // Franco Buceta solo trabaja con Remitos cantera (y Combustible)
+  if (isFranco || tipoRemito === "materiales" || tipoRemito === "maquinas" || tipoRemito === "cantera") {
     return (
       <MainLayout title="Remitos" subtitle="Gestión de remitos y entregas">
         <SeccionTabs />
         <div><TipoTabs /></div>
-        {tipoRemito === "materiales" ? <MaterialesRemitosPanel /> : tipoRemito === "cantera" ? <CanteraRemitosPanel /> : <MaquinasRemitosPanel />}
+        {isFranco ? <CanteraRemitosPanel /> : tipoRemito === "materiales" ? <MaterialesRemitosPanel /> : tipoRemito === "cantera" ? <CanteraRemitosPanel /> : <MaquinasRemitosPanel />}
         {sharedDialogs}
       </MainLayout>
     );
