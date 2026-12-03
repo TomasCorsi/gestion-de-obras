@@ -23,7 +23,10 @@ import { RemitoFotoField } from "@/components/remitos/RemitoFoto";
 import { MaterialCombo, Pick, useCatalogo, useChoferes, type Material } from "@/components/remitos/MaterialesRemitosPanel";
 import { advertenciaGuardado, AlertaRemito, EstadoLiquidacion, idsFiltrados, sinObra, sinPrecio } from "@/lib/remitosControl";
 import { normalizarMaterial } from "@/lib/materiales";
-import { importesCantera, nombreTransporteCantera, TRANSPORTES_CANTERA } from "@/lib/remitosCantera";
+import { importesCantera, modoTransporteCantera, nombreTipoTransporteCantera, nombreTransporteCantera, TRANSPORTES_CANTERA } from "@/lib/remitosCantera";
+import { SectionTitle, TIPO_TRANSPORTE_OPTIONS } from "@/components/remitos/RemitoQuickFormDialog";
+import { Combobox } from "@/components/ui/combobox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Row = Record<string, any>;
 const sb = supabase as any;
@@ -34,7 +37,7 @@ const today = () => {
 };
 const num = (v: any) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
 const money = (n: number) => `$${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
-const empty = () => ({ fecha: today(), numero_remito: "", cliente_id: "", obra_destino_id: "", hasta: "", material_id: "", sector_obra: "", cantidad: "", precio_material: "", precio_flete: "", transporte: "cliente", transporte_tercero: "", camion_id: "", chofer_id: "", cantidad_viajes: "", observaciones: "", foto_url: "" });
+const empty = () => ({ fecha: today(), numero_remito: "", cliente_id: "", obra_destino_id: "", hasta: "", material_id: "", sector_obra: "", cantidad: "", cantidad_uni: "", precio_material: "", precio_flete: "", transporte: "cliente", transporte_tercero: "", tipo_transporte: "", patente_tercero: "", forma_pago: "", camion_id: "", chofer_id: "", cantidad_viajes: "1", observaciones: "", foto_url: "" });
 
 export function CanteraRemitosPanel() {
   const { user } = useAuth();
@@ -63,7 +66,7 @@ export function CanteraRemitosPanel() {
     queryKey: ["remitos_cantera"],
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const COLS = "id,fecha,numero_remito,cliente_id,obra_destino_id,hasta,material_id,sector_obra,cantidad,precio_material,precio_flete,transporte,transporte_tercero,camion_id,chofer_id,cantidad_viajes,observaciones,foto_url,liquidado,updated_at";
+      const COLS = "id,fecha,numero_remito,cliente_id,obra_destino_id,hasta,material_id,sector_obra,cantidad,precio_material,precio_flete,transporte,transporte_tercero,camion_id,chofer_id,cantidad_viajes,observaciones,foto_url,liquidado,updated_at,forma_pago,patente_tercero";
       const { count, error: ce } = await sb.from("remitos_cantera").select("id", { count: "exact", head: true });
       if (ce) throw ce;
       const pages = Math.max(1, Math.ceil((count || 0) / 1000));
@@ -101,11 +104,13 @@ export function CanteraRemitosPanel() {
       Transporte: nombreTransporteCantera(r, maqName[r.camion_id]),
       Chofer: choferName[r.chofer_id] || "",
       Viajes: r.cantidad_viajes || "",
+      "Patente tercero": r.patente_tercero || "",
+      "Forma de pago": r.forma_pago || "",
       Observaciones: r.observaciones || "",
     };
     const ctl = { importe: imp.total, obra: String(d.Destino) };
-    const transporte = TRANSPORTES_CANTERA.find((t) => t.value === r.transporte)?.label || "";
-    const vehiculo = r.transporte === "propio" ? maqName[r.camion_id] || "" : r.transporte_tercero || "";
+    const transporte = nombreTipoTransporteCantera(r) || "Lo retira el cliente";
+    const vehiculo = [maqName[r.camion_id], r.patente_tercero].filter(Boolean).join(" · ");
     return { r, d, alerta: sinPrecio(ctl) || sinObra(ctl), transporte, vehiculo, cli: clienteDe(r), txt: normalizarMaterial(Object.values(d).join(" ") + " " + vehiculo) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [remitos, matName, obraName, clienteName, maqName, choferName, obraCliente]);
@@ -130,8 +135,8 @@ export function CanteraRemitosPanel() {
   const tot = filas.reduce((s, { d }) => ({ m3: s.m3 + Number(d["M³"]), mat: s.mat + Number(d["Material $"]), fl: s.fl + Number(d["Flete $"]), t: s.t + Number(d.Total) }), { m3: 0, mat: 0, fl: 0, t: 0 });
   const set = (k: string, v: any) => setF((p) => ({ ...p, [k]: v }));
 
-  const openNew = () => { setF(empty()); setEditId(null); setOpen(true); };
-  const openEdit = useCallback((r: Row) => { const h = empty() as Row; Object.keys(h).forEach((k) => (h[k] = r[k] == null ? "" : String(r[k]))); setF(h); setEditId(r.id); setOpen(true); }, []);
+  const openNew = () => { const h = empty() as Row; const tosca = catalogo.find((m) => m.nombre_normalizado === normalizarMaterial("Tosca")); if (tosca) h.material_id = tosca.id; setF(h); setEditId(null); setOpen(true); };
+  const openEdit = useCallback((r: Row) => { const h = empty() as Row; Object.keys(h).forEach((k) => (h[k] = r[k] == null ? "" : String(r[k]))); const v = Math.max(1, Number(r.cantidad_viajes) || 1); h.cantidad_viajes = String(v); h.cantidad_uni = String(Math.round((Number(r.cantidad) || 0) / v * 100) / 100); h.tipo_transporte = nombreTipoTransporteCantera(r); setF(h); setEditId(r.id); setOpen(true); }, []);
 
   const crearMaterial = async (nombre: string) => {
     const { data, error } = await sb.from("materiales_catalogo").insert({ nombre, unidad_default: "M3", created_by: user?.id }).select("id,nombre,nombre_normalizado,unidad_default,activo").single();
@@ -140,22 +145,27 @@ export function CanteraRemitosPanel() {
     set("material_id", data.id);
   };
 
-  const imp = importesCantera({ cantidad: num(f.cantidad), precio_material: num(f.precio_material), precio_flete: num(f.precio_flete) });
+  const viajesF = Math.max(0, parseInt(f.cantidad_viajes) || 0);
+  const cantTotal = Math.round(viajesF * num(f.cantidad_uni) * 100) / 100;
+  const imp = importesCantera({ cantidad: cantTotal, precio_material: num(f.precio_material), precio_flete: num(f.precio_flete) });
 
   const save = async () => {
     if (!f.fecha) return toast.error("La fecha es obligatoria");
-    if (!f.material_id) return toast.error("Elegí el material");
-    if (num(f.cantidad) <= 0) return toast.error("Los m³ deben ser mayores a 0");
-    const propio = f.transporte === "propio";
-    if (propio && !f.camion_id) return toast.error("Elegí el camión propio que hizo el viaje");
+    if (!f.material_id) return toast.error("Elegí el tipo de material");
+    if (cantTotal <= 0) return toast.error("La cantidad total debe ser mayor a 0");
+    const modo = modoTransporteCantera(f.tipo_transporte);
+    const propio = modo === "propio";
+    if (propio && !f.camion_id) return toast.error("Elegí la maquinaria (camión) que hizo el viaje");
     const aviso = advertenciaGuardado({ importe: imp.total, obra: f.obra_destino_id || f.hasta });
     if (aviso && !window.confirm(aviso)) return;
     const p: Row = {};
     Object.entries(f).forEach(([k, v]) => (p[k] = v === "" ? null : v));
-    p.cantidad = num(f.cantidad); p.precio_material = num(f.precio_material); p.precio_flete = num(f.precio_flete);
-    p.transporte_tercero = f.transporte === "tercero" ? (f.transporte_tercero || "").trim() || null : null;
-    p.cantidad_viajes = propio ? Math.max(1, parseInt(f.cantidad_viajes) || 1) : null;
-    if (!propio) { p.camion_id = null; p.chofer_id = null; }
+    delete p.cantidad_uni; delete p.tipo_transporte;
+    p.transporte = modo;
+    p.cantidad = cantTotal; p.precio_material = num(f.precio_material); p.precio_flete = num(f.precio_flete);
+    p.transporte_tercero = modo === "tercero" ? (f.tipo_transporte || "").trim() : null;
+    p.cantidad_viajes = Math.max(1, viajesF);
+    if (!propio) p.chofer_id = null;
     setSaving(true);
     try {
       let id = editId;
@@ -229,7 +239,9 @@ export function CanteraRemitosPanel() {
   const obraOpts = (obras || []).map((o: any) => ({ value: o.id, label: o.numero ? `${o.numero} - ${o.nombre}` : o.nombre }));
   const clienteOpts = (clientes || []).map((c: any) => ({ value: c.id, label: c.nombre, keywords: c.cuit || "" }));
   const matOpts = catalogo.map((m) => ({ value: m.id, label: m.nombre }));
-  const camionOpts = (maquinarias || []).filter((m: any) => ["camion", "batea", "acoplado", "carreton"].includes(m.tipo) || m.id === f.camion_id).map((m: any) => ({ value: m.id, label: maqName[m.id] }));
+  const camionOpts = (maquinarias || []).map((m: any) => ({ value: m.id, label: maqName[m.id] }));
+  const hastaOpts = f.hasta && !f.obra_destino_id ? [...obraOpts, { value: f.hasta, label: f.hasta }] : obraOpts;
+  const transporteOpts = Array.from(new Set([...TIPO_TRANSPORTE_OPTIONS, ...remitos.map((r) => r.transporte_tercero).filter(Boolean), f.tipo_transporte].filter(Boolean))).map((t) => ({ value: t, label: t }));
   const choferOpts = (personal || []).filter((p: any) => p.rol === "chofer" || p.id === f.chofer_id).map((p: any) => ({ value: p.id, label: `${p.apellido || ""} ${p.nombre || ""}`.trim() }));
   const hayFiltros = search || desde || hasta || clienteF || obraF || materialF || transpF;
 
@@ -268,44 +280,69 @@ export function CanteraRemitosPanel() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:p-4">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:p-4">
           <DialogHeader><DialogTitle>{editId ? "Editar" : "Nuevo"} remito cantera</DialogTitle></DialogHeader>
-          <p className="text-xs text-muted-foreground">Origen: {ORIGEN}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label htmlFor="can-fecha" className="text-xs">Fecha</Label><Input id="can-fecha" type="date" value={f.fecha} onChange={(e) => set("fecha", e.target.value)} className="h-9" /></div>
-            <div className="space-y-1.5"><Label htmlFor="can-num" className="text-xs">N° Remito</Label><Input id="can-num" value={f.numero_remito} onChange={(e) => set("numero_remito", e.target.value)} className="h-9" /></div>
-            <Pick label="Cliente" value={f.cliente_id} onChange={(v) => set("cliente_id", v)} options={clienteOpts} />
-            <Pick label="Obra destino" value={f.obra_destino_id} onChange={(v) => { if (v !== f.obra_destino_id) set("sector_obra", ""); set("obra_destino_id", v); }} options={obraOpts} />
-            {!f.obra_destino_id && (
-              <div className="space-y-1.5"><Label htmlFor="can-hasta" className="text-xs">Destino (si no es una obra)</Label><Input id="can-hasta" value={f.hasta} onChange={(e) => set("hasta", e.target.value)} className="h-9" /></div>
-            )}
-            <SectorObraField obraId={f.obra_destino_id} value={f.sector_obra} onChange={(v) => set("sector_obra", v)} labelClassName="text-xs" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
+            <SectionTitle>Datos Generales</SectionTitle>
+            <div className="space-y-1.5"><Label htmlFor="can-fecha" className="text-xs truncate block">Fecha</Label><Input id="can-fecha" type="date" value={f.fecha} onChange={(e) => set("fecha", e.target.value)} className="h-9 text-sm" /></div>
+            <div className="space-y-1.5"><Label htmlFor="can-num" className="text-xs truncate block">Remito Local</Label><Input id="can-num" value={f.numero_remito} onChange={(e) => set("numero_remito", e.target.value)} className="h-9 text-sm" placeholder="Nro..." /></div>
+
+            <SectionTitle>Cliente Cantera</SectionTitle>
+            <div className="col-span-1 sm:col-span-2 md:col-span-3 space-y-1.5">
+              <Label className="text-xs truncate block">Cliente</Label>
+              <Combobox options={clienteOpts} value={f.cliente_id} onValueChange={(v) => set("cliente_id", v)} placeholder="Seleccionar cliente..." />
+            </div>
+
+            <SectionTitle>Logística</SectionTitle>
+            <div className="space-y-1.5"><Label className="text-xs truncate block">Desde (Obra)</Label><Input value={ORIGEN} readOnly className="h-9 text-sm bg-muted" /></div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Material</Label>
+              <Label className="text-xs truncate block">Hasta (Obra)</Label>
+              <Combobox options={hastaOpts} value={f.obra_destino_id || f.hasta} onValueChange={(v) => { const esObra = obraOpts.some((o) => o.value === v); if ((esObra ? v : "") !== f.obra_destino_id) set("sector_obra", ""); set("obra_destino_id", esObra ? v : ""); set("hasta", esObra ? "" : v); }} placeholder="Obra destino..." allowCustom customLabel="Usar destino" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs truncate block">Tipo Material</Label>
               <MaterialCombo value={f.material_id} catalogo={catalogo} onPick={(m) => set("material_id", m.id)} onCreate={crearMaterial} />
             </div>
-            <div className="space-y-1.5"><Label htmlFor="can-m3" className="text-xs">Cantidad (m³)</Label><Input id="can-m3" inputMode="decimal" value={f.cantidad} onChange={(e) => set("cantidad", e.target.value)} className="h-9" /></div>
-            <div className="space-y-1.5"><Label htmlFor="can-pm" className="text-xs">Precio material (por m³)</Label><Input id="can-pm" inputMode="decimal" value={f.precio_material} onChange={(e) => set("precio_material", e.target.value)} placeholder="0" className="h-9" /></div>
-            <div className="space-y-1.5"><Label htmlFor="can-pf" className="text-xs">Precio flete (por m³)</Label><Input id="can-pf" inputMode="decimal" value={f.precio_flete} onChange={(e) => set("precio_flete", e.target.value)} placeholder="0" className="h-9" /></div>
-            <Pick label="Transporte" value={f.transporte} onChange={(v) => set("transporte", v || "cliente")} options={TRANSPORTES_CANTERA} />
-            {f.transporte === "tercero" && (
-              <div className="space-y-1.5"><Label htmlFor="can-tercero" className="text-xs">Transporte tercero</Label><Input id="can-tercero" value={f.transporte_tercero} onChange={(e) => set("transporte_tercero", e.target.value)} placeholder="Nombre del transporte" className="h-9" /></div>
-            )}
-            {f.transporte === "propio" && (
-              <>
-                <Pick label="Camión (interno)" value={f.camion_id} onChange={(v) => set("camion_id", v)} options={camionOpts} />
-                <Pick label="Chofer" value={f.chofer_id} onChange={(v) => set("chofer_id", v)} options={choferOpts} />
-                <div className="space-y-1.5"><Label htmlFor="can-viajes" className="text-xs">Cantidad de viajes</Label><Input id="can-viajes" inputMode="numeric" value={f.cantidad_viajes} onChange={(e) => set("cantidad_viajes", e.target.value.replace(/\D/g, ""))} className="h-9" /></div>
-              </>
-            )}
+            <SectorObraField obraId={f.obra_destino_id} value={f.sector_obra} onChange={(v) => set("sector_obra", v)} />
+            <div className="space-y-1.5">
+              <Label className="text-xs truncate block">Tipo Transporte</Label>
+              <Combobox options={transporteOpts} value={f.tipo_transporte} onValueChange={(v) => set("tipo_transporte", v)} placeholder="Transporte..." allowCustom customLabel="Agregar transporte" />
+            </div>
+
+            <SectionTitle>Vehículo</SectionTitle>
+            <div className="space-y-1.5">
+              <Label className="text-xs truncate block">Maquinaria</Label>
+              <Combobox options={camionOpts} value={f.camion_id} onValueChange={(v) => set("camion_id", v)} placeholder="Maquinaria..." />
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="can-pat" className="text-xs truncate block">Patente Tercero</Label><Input id="can-pat" value={f.patente_tercero} onChange={(e) => set("patente_tercero", e.target.value)} className="h-9 text-sm" placeholder="Patente..." /></div>
+            {modoTransporteCantera(f.tipo_transporte) === "propio" ? (
+              <div className="space-y-1.5"><Label className="text-xs truncate block">Chofer</Label><Combobox options={choferOpts} value={f.chofer_id} onValueChange={(v) => set("chofer_id", v)} placeholder="Chofer..." /></div>
+            ) : <div />}
+
+            <SectionTitle>Cantidades y Precios</SectionTitle>
+            <div className="space-y-1.5"><Label htmlFor="can-viajes" className="text-xs truncate block">Cant. Viajes</Label><Input id="can-viajes" type="number" min={0} value={f.cantidad_viajes} onChange={(e) => set("cantidad_viajes", e.target.value.replace(/\D/g, ""))} className="h-9 text-sm" /></div>
+            <div className="space-y-1.5"><Label htmlFor="can-uni" className="text-xs truncate block">Cant. Unitaria</Label><Input id="can-uni" inputMode="decimal" autoComplete="off" value={f.cantidad_uni} onChange={(e) => set("cantidad_uni", e.target.value)} placeholder="0.00" className="h-9 text-sm" /></div>
+            <div className="space-y-1.5"><Label className="text-xs truncate block">Unidad</Label><Input value="M3" readOnly className="h-9 text-sm bg-muted" /></div>
+            <div className="space-y-1.5"><Label className="text-xs truncate block">Cantidad Total</Label><Input value={cantTotal} readOnly className="h-9 text-sm bg-muted" /></div>
+            <div className="space-y-1.5"><Label htmlFor="can-pm" className="text-xs truncate block">Precio Material</Label><Input id="can-pm" inputMode="decimal" autoComplete="off" value={f.precio_material} onChange={(e) => set("precio_material", e.target.value)} placeholder="0.00" className="h-9 text-sm" /></div>
+            <div className="space-y-1.5"><Label htmlFor="can-pf" className="text-xs truncate block">Precio Flete</Label><Input id="can-pf" inputMode="decimal" autoComplete="off" value={f.precio_flete} onChange={(e) => set("precio_flete", e.target.value)} placeholder="0.00" className="h-9 text-sm" /></div>
+            <div className="space-y-1.5"><Label className="text-xs truncate block">Precio Total</Label><Input value={imp.total} readOnly className="h-9 text-sm bg-muted" title={`Material ${money(imp.material)} · Flete ${money(imp.flete)}`} /></div>
+            <div className="space-y-1.5">
+              <Label className="text-xs truncate block">Forma de Pago</Label>
+              <Select value={f.forma_pago || "__none__"} onValueChange={(v) => set("forma_pago", v === "__none__" ? "" : v)}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Sin especificar</SelectItem>
+                  <SelectItem value="efectivo">Efectivo</SelectItem>
+                  <SelectItem value="transferencia">Transferencia</SelectItem>
+                  <SelectItem value="cuenta_corriente">Cuenta Corriente</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div />
+            <div className="col-span-1 sm:col-span-2 md:col-span-3 space-y-1.5"><Label htmlFor="can-obs" className="text-xs truncate block">Observaciones</Label><Textarea id="can-obs" value={f.observaciones} onChange={(e) => set("observaciones", e.target.value)} className="text-sm h-16 resize-none" placeholder="Observaciones..." /></div>
+            <div className="col-span-1 sm:col-span-2 md:col-span-3"><RemitoFotoField value={f.foto_url || ""} onChange={(v) => set("foto_url", v)} /></div>
           </div>
-          <div className="grid grid-cols-3 gap-2 rounded-md border border-border p-3 text-sm">
-            <div><span className="block text-xs text-muted-foreground">Material</span>{money(imp.material)}</div>
-            <div><span className="block text-xs text-muted-foreground">Flete</span>{money(imp.flete)}</div>
-            <div className="font-semibold"><span className="block text-xs font-normal text-muted-foreground">Total</span>{money(imp.total)}</div>
-          </div>
-          <RemitoFotoField value={f.foto_url || ""} onChange={(v) => set("foto_url", v)} />
-          <div className="space-y-1.5"><Label htmlFor="can-obs" className="text-xs">Observaciones</Label><Textarea id="can-obs" value={f.observaciones} onChange={(e) => set("observaciones", e.target.value)} rows={2} /></div>
           <DialogFooter className="max-sm:sticky max-sm:bottom-0 max-sm:-mx-4 max-sm:-mb-4 max-sm:border-t max-sm:border-border max-sm:bg-background max-sm:p-3 max-sm:flex-row max-sm:gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button onClick={save} disabled={saving}>{saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Guardar</Button>

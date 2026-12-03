@@ -45,7 +45,7 @@ const TIPO_MATERIAL_OPTIONS = [
   "Caños", "Suelo seleccionado",
 ];
 
-const TIPO_TRANSPORTE_OPTIONS = [
+export const TIPO_TRANSPORTE_OPTIONS = [
   "Calamina Sur", "Geo hermanos", "Diaz Neiva", "japones", "Cato", "Tatu",
   "Patan", "Hormicret", "Lamacol", "Britcom", "Ramon romero gomez", "Duraez",
   "Ranelga", "San-vol", "Santino", "Acosta", "Meyer", "Bozzuto", "Legui",
@@ -99,7 +99,7 @@ interface RemitoQuickFormDialogProps {
 
 const today = () => new Date().toISOString().split("T")[0];
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
+export function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <div className="col-span-1 sm:col-span-2 md:col-span-3 pt-2 pb-1">
       <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{children}</h4>

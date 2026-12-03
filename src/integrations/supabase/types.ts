@@ -4702,6 +4702,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           fecha: string
+          forma_pago: string | null
           foto_url: string | null
           hasta: string | null
           id: string
@@ -4713,6 +4714,7 @@ export type Database = {
           numero_remito: string | null
           obra_destino_id: string | null
           observaciones: string | null
+          patente_tercero: string | null
           precio_flete: number
           precio_material: number
           sector_obra: string | null
@@ -4730,6 +4732,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           fecha?: string
+          forma_pago?: string | null
           foto_url?: string | null
           hasta?: string | null
           id?: string
@@ -4741,6 +4744,7 @@ export type Database = {
           numero_remito?: string | null
           obra_destino_id?: string | null
           observaciones?: string | null
+          patente_tercero?: string | null
           precio_flete?: number
           precio_material?: number
           sector_obra?: string | null
@@ -4757,6 +4761,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           fecha?: string
+          forma_pago?: string | null
           foto_url?: string | null
           hasta?: string | null
           id?: string
@@ -4768,6 +4773,7 @@ export type Database = {
           numero_remito?: string | null
           obra_destino_id?: string | null
           observaciones?: string | null
+          patente_tercero?: string | null
           precio_flete?: number
           precio_material?: number
           sector_obra?: string | null

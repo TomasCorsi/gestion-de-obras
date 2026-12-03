@@ -23,3 +23,16 @@ export function nombreTransporteCantera(r: { transporte?: string | null; transpo
   if (r.transporte === "tercero") return r.transporte_tercero ? `Tercero: ${r.transporte_tercero}` : "Tercero";
   return "Lo retira el cliente";
 }
+
+/** Tipo Transporte como en el formulario de viajes: Calamina Sur = camión propio, vacío = lo retira el cliente, otro = tercero. */
+export function modoTransporteCantera(nombre?: string | null): TransporteCantera {
+  const n = (nombre || "").trim();
+  if (!n || n === "-") return "cliente";
+  return n.toLowerCase() === "calamina sur" ? "propio" : "tercero";
+}
+
+export function nombreTipoTransporteCantera(r: { transporte?: string | null; transporte_tercero?: string | null }) {
+  if (r.transporte === "propio") return "Calamina Sur";
+  if (r.transporte === "tercero") return r.transporte_tercero || "";
+  return "";
+}
