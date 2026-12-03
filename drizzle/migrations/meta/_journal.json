@@ -344,6 +344,13 @@
       "when": 1796304966521,
       "tag": "0048_remitos_cantera_forma_pago_patente",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796310389626,
+      "tag": "0049_ordenes_de_pago",
+      "breakpoints": true
     }
   ]
 }

@@ -457,7 +457,7 @@ export const useContabPagos = (filters?: { esCobro?: boolean }) =>
     queryFn: async () => {
       let q = (supabase as any)
         .from("contab_pagos")
-        .select("*, tercero:contab_terceros(razon_social), comprobante:contab_comprobantes(tipo,punto_venta,numero)")
+        .select("*, tercero:contab_terceros(razon_social), comprobante:contab_comprobantes!contab_pagos_comprobante_id_fkey(tipo,punto_venta,numero)")
         .order("fecha", { ascending: false });
       if (filters?.esCobro !== undefined) q = q.eq("es_cobro", filters.esCobro);
       const { data, error } = await q;

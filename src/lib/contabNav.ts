@@ -1,7 +1,7 @@
 // Árbol de navegación del Inicio Contable (terminología CONTAD). Solo navegación: cada destino
 // apunta a una pantalla existente; los "próximamente" no tienen destino.
 
-export type Pantalla = "compras" | "ventas" | "pagos" | "asientos" | "periodos" | "libros" | "reportes" | "config" | "ordenes" | "gastos" | "proveedores" | "clientes";
+export type Pantalla = "compras" | "ventas" | "pagos" | "asientos" | "periodos" | "libros" | "reportes" | "config" | "ordenes" | "gastos" | "proveedores" | "clientes" | "egresos";
 /** "admin": pantallas operativas que hoy son solo de administradores (verificado en servidor). */
 export type Permiso = "ver" | "centros" | "admin";
 
@@ -11,13 +11,13 @@ export interface Destino {
   ivaTipo?: "ventas" | "compras";
   abrirAlta?: boolean;
   /** Estado inicial de una pantalla compartida (p. ej. Listado de Asientos = solo consulta). */
-  modo?: "listado" | "cierre" | "cartera" | "buscar";
+  modo?: "listado" | "cierre" | "cartera" | "buscar" | "op" | "planilla" | "informe";
 }
 
 export interface NavHoja { id: string; nombre: string; descripcion?: string; icono?: string; destino?: Destino; permiso?: Permiso; }
 export interface NavModulo { id: string; nombre: string; descripcion: string; icono: string; permiso?: Permiso; destino?: Destino; hijos: NavHoja[]; }
 
-export const PANTALLAS: Pantalla[] = ["compras", "ventas", "pagos", "asientos", "periodos", "libros", "reportes", "config", "ordenes", "gastos", "proveedores", "clientes"];
+export const PANTALLAS: Pantalla[] = ["compras", "ventas", "pagos", "asientos", "periodos", "libros", "reportes", "config", "ordenes", "gastos", "proveedores", "clientes", "egresos"];
 export const SUBTABS: Partial<Record<Pantalla, string[]>> = {
   pagos: ["cobros", "pagos", "cheques"], libros: ["diario", "mayor", "balance"],
   reportes: ["iva", "obras", "maquinas"], config: ["empresa", "plan", "terceros", "centros", "subcentros"],
@@ -33,9 +33,10 @@ export const NAV: NavModulo[] = [
   ] },
   { id: "ventas", nombre: "Ventas", icono: "Receipt", descripcion: "Facturación y comprobantes a clientes",
     destino: { pantalla: "ventas" }, hijos: [] },
-  { id: "egresos", nombre: "Egresos", icono: "ArrowUpRight", descripcion: "Orden de pago y pagos realizados", hijos: [
-    { id: "orden-pago", nombre: "Orden de Pago", descripcion: "Registrar un nuevo pago", destino: { pantalla: "pagos", subtab: "pagos", abrirAlta: true } },
-    { id: "pagos", nombre: "Pagos realizados", destino: { pantalla: "pagos", subtab: "pagos" } },
+  { id: "egresos", nombre: "Egresos", icono: "ArrowUpRight", descripcion: "Órdenes de pago, planilla diaria e informe", hijos: [
+    { id: "orden-pago", nombre: "Orden de Pago", descripcion: "Cargar y consultar órdenes de pago", destino: { pantalla: "egresos", modo: "op" } },
+    { id: "planilla", nombre: "Planilla Diaria de Egresos", descripcion: "Egresos del día por medio de pago", destino: { pantalla: "egresos", modo: "planilla" } },
+    { id: "informe", nombre: "Informe de Egresos", descripcion: "Egresos por período, proveedor y obra", destino: { pantalla: "egresos", modo: "informe" } },
   ] },
   { id: "ingresos", nombre: "Ingresos", icono: "ArrowDownLeft", descripcion: "Recibos y cobranzas efectuadas", hijos: [
     { id: "recibo", nombre: "Recibos de Cobranzas", descripcion: "Registrar una nueva cobranza", destino: { pantalla: "pagos", subtab: "cobros", abrirAlta: true } },
@@ -115,6 +116,7 @@ export const ALIAS: Record<string, [string, string?]> = {
   "clientes/comprobantes": ["ventas"],
   "clientes/fichas": ["otras", "fichas"],
   "egresos/retenciones": ["impuestos", "ret-perc"],
+  "egresos/pagos": ["egresos", "orden-pago"],
 };
 
 /** Traduce una ubicación antigua a la actual; si no hay alias, devuelve la misma. */
@@ -199,7 +201,7 @@ export function recientesValidos(lista: unknown, p: Permisos): Reciente[] {
 }
 
 const ICONOS_HOJA: Record<string, string> = {
-  comprobantes: "FileText", ordenes: "ClipboardList", gastos: "Wallet", "orden-pago": "Send", pagos: "Banknote",
+  comprobantes: "FileText", ordenes: "ClipboardList", gastos: "Wallet", "orden-pago": "Send", pagos: "Banknote", planilla: "CalendarDays",
   recibo: "ReceiptText", cobranzas: "HandCoins", "valores-cartera": "Wallet", "buscar-valores": "SearchCheck", maestro: "Contact", "cta-cte": "ScrollText", totales: "Sigma",
   "mov-conceptos": "ListTree", "totales-vto": "CalendarClock", "deuda-vencida": "AlertTriangle", "agenda-pagos": "CalendarDays",
   informe: "FileBarChart", pendientes: "Hourglass", asientos: "NotebookPen", mayor: "BookMarked", sumas: "Scale",

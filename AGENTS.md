@@ -22,3 +22,4 @@
 - X-type sales vouchers (FA_X/NC_X) carry no CAE, VAT or perceptions (DB check) and are excluded from fiscal VAT books via shared helpers in src/lib/ventas.ts.
 - Sales invoice PDFs are generated client-side from the stored voucher snapshot (fiscal data, items, linked remitos) via a lazily loaded jsPDF generator; AFIP QR only when a CAE exists and never for X vouchers, so the PDF mirrors exactly what was recorded.
 - Quarry receipts (remitos_cantera) store material and freight prices per m³ separately; an own-truck receipt keeps exactly one linked driver trip in remitos via remito_cantera_id (cascade on delete), so trips are never duplicated.
+- Payment orders (O.P.) are contab_pagos rows with numero_op, retentions and contab_pago_aplicaciones per cancelled invoice, saved with one entry by contab_guardar_orden_pago; third-party cheques are delivered by marking the source value 'entregado', so balances and cartera stay consistent.

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { ComprobantesTab } from "@/components/contabilidad/ComprobantesTab";
 import { PagosTab } from "@/components/contabilidad/PagosTab";
+import { EgresosTab } from "@/components/contabilidad/EgresosTab";
 import { AsientosTab } from "@/components/contabilidad/AsientosTab";
 import { ReportesTab } from "@/components/contabilidad/ReportesTab";
 import { ConfigTab } from "@/components/contabilidad/ConfigTab";
@@ -69,6 +70,7 @@ function Pantalla({ d, proveedorId, terceroId, admin = false }: { d: Destino; pr
     case "compras": return <RegistroCompras terceroId={terceroId} admin={admin} />;
     case "ventas": return <ComprobantesTab esVenta={true} />;
     case "pagos": return <PagosTab key={k + (d.modo ?? "")} inicial={d.subtab as any} abrirAlta={d.abrirAlta} modoValores={d.modo === "buscar" ? "buscar" : "cartera"} />;
+    case "egresos": return <EgresosTab key={k + (d.modo ?? "")} modo={(d.modo as any) ?? "op"} abrirAlta={d.abrirAlta} />;
     case "asientos": return <AsientosTab key={k + (d.modo ?? "")} soloConsulta={d.modo === "listado"} />;
     case "periodos": return <PeriodosTab key={k + (d.modo ?? "")} enfoqueCierre={d.modo === "cierre"} />;
     case "libros": return <LibrosTab key={k} inicial={d.subtab as any} />;

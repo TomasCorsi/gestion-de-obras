@@ -1537,6 +1537,46 @@ export type Database = {
           },
         ]
       }
+      contab_pago_aplicaciones: {
+        Row: {
+          comprobante_id: string
+          created_at: string
+          id: string
+          importe: number
+          pago_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comprobante_id: string
+          created_at?: string
+          id?: string
+          importe: number
+          pago_id: string
+        }
+        Update: {
+          comprobante_id?: string
+          created_at?: string
+          id?: string
+          importe?: number
+          pago_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contab_pago_aplicaciones_comprobante_id_fkey"
+            columns: ["comprobante_id"]
+            isOneToOne: false
+            referencedRelation: "contab_comprobantes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contab_pago_aplicaciones_pago_id_fkey"
+            columns: ["pago_id"]
+            isOneToOne: false
+            referencedRelation: "contab_pagos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contab_pago_valores: {
         Row: {
           cheque_banco: string | null
@@ -1545,6 +1585,8 @@ export type Database = {
           cheque_fecha_pago: string | null
           cheque_librador: string | null
           cheque_numero: string | null
+          cheque_origen: string | null
+          cheque_tercero_id: string | null
           cotizacion: number
           created_at: string
           cuenta_id: string | null
@@ -1566,6 +1608,8 @@ export type Database = {
           cheque_fecha_pago?: string | null
           cheque_librador?: string | null
           cheque_numero?: string | null
+          cheque_origen?: string | null
+          cheque_tercero_id?: string | null
           cotizacion?: number
           created_at?: string
           cuenta_id?: string | null
@@ -1586,6 +1630,8 @@ export type Database = {
           cheque_fecha_pago?: string | null
           cheque_librador?: string | null
           cheque_numero?: string | null
+          cheque_origen?: string | null
+          cheque_tercero_id?: string | null
           cotizacion?: number
           created_at?: string
           cuenta_id?: string | null
@@ -1600,6 +1646,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "contab_pago_valores_cheque_tercero_id_fkey"
+            columns: ["cheque_tercero_id"]
+            isOneToOne: false
+            referencedRelation: "contab_pago_valores"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "contab_pago_valores_cuenta_id_fkey"
             columns: ["cuenta_id"]
@@ -1623,6 +1676,7 @@ export type Database = {
           concepto: string | null
           created_at: string
           created_by: string | null
+          cuenta_debe_id: string | null
           cuenta_id: string | null
           es_cobro: boolean
           fecha: string
@@ -1632,13 +1686,18 @@ export type Database = {
           medio: Database["public"]["Enums"]["contab_pago_medio"]
           moneda_declarada: string
           monto: number
+          numero_op: number | null
           obra_id: string | null
           observaciones: string | null
           recibo_letra: string
           recibo_numero: string | null
           recibo_provisorio: string | null
           referencia: string | null
+          ret_ganancias: number
+          ret_iibb: number
+          ret_iva: number
           tercero_id: string | null
+          tipo_op: string
           updated_at: string
         }
         ComputedFields: never
@@ -1648,6 +1707,7 @@ export type Database = {
           concepto?: string | null
           created_at?: string
           created_by?: string | null
+          cuenta_debe_id?: string | null
           cuenta_id?: string | null
           es_cobro?: boolean
           fecha: string
@@ -1657,13 +1717,18 @@ export type Database = {
           medio?: Database["public"]["Enums"]["contab_pago_medio"]
           moneda_declarada?: string
           monto?: number
+          numero_op?: number | null
           obra_id?: string | null
           observaciones?: string | null
           recibo_letra?: string
           recibo_numero?: string | null
           recibo_provisorio?: string | null
           referencia?: string | null
+          ret_ganancias?: number
+          ret_iibb?: number
+          ret_iva?: number
           tercero_id?: string | null
+          tipo_op?: string
           updated_at?: string
         }
         Update: {
@@ -1672,6 +1737,7 @@ export type Database = {
           concepto?: string | null
           created_at?: string
           created_by?: string | null
+          cuenta_debe_id?: string | null
           cuenta_id?: string | null
           es_cobro?: boolean
           fecha?: string
@@ -1681,13 +1747,18 @@ export type Database = {
           medio?: Database["public"]["Enums"]["contab_pago_medio"]
           moneda_declarada?: string
           monto?: number
+          numero_op?: number | null
           obra_id?: string | null
           observaciones?: string | null
           recibo_letra?: string
           recibo_numero?: string | null
           recibo_provisorio?: string | null
           referencia?: string | null
+          ret_ganancias?: number
+          ret_iibb?: number
+          ret_iva?: number
           tercero_id?: string | null
+          tipo_op?: string
           updated_at?: string
         }
         Relationships: [
@@ -1696,6 +1767,13 @@ export type Database = {
             columns: ["comprobante_id"]
             isOneToOne: false
             referencedRelation: "contab_comprobantes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contab_pagos_cuenta_debe_id_fkey"
+            columns: ["cuenta_debe_id"]
+            isOneToOne: false
+            referencedRelation: "contab_plan_cuentas"
             referencedColumns: ["id"]
           },
           {
@@ -6072,6 +6150,10 @@ export type Database = {
         Args: { p_cabecera: Json; p_items: Json }
         Returns: string
       }
+      contab_guardar_orden_pago: {
+        Args: { p_aplicaciones: Json; p_cabecera: Json; p_valores: Json }
+        Returns: string
+      }
       contab_normalizar_repartos: {
         Args: { _item_id: string }
         Returns: undefined
@@ -6084,6 +6166,19 @@ export type Database = {
       contab_oc_saldos: {
         Args: { _excluir?: string; _oc_id: string }
         Returns: Json
+      }
+      contab_op_pendientes: {
+        Args: { _tercero_id: string }
+        Returns: {
+          fecha: string
+          id: string
+          letra: string
+          numero: number
+          punto_venta: number
+          saldo: number
+          tipo: string
+          total: number
+        }[]
       }
       contab_puede: { Args: { _accion: string }; Returns: boolean }
       contab_puede_centros: {
@@ -6098,6 +6193,7 @@ export type Database = {
         Args: { _asiento_id: string; _fecha?: string; _motivo: string }
         Returns: string
       }
+      contab_saldo_comprobante: { Args: { _cbte_id: string }; Returns: number }
       contab_subcentros_sugeridos: {
         Args: Record<PropertyKey, never>
         Returns: {
