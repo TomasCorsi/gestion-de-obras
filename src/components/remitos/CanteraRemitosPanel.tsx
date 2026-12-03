@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,14 +12,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CanteraRemitosGrid, type CanteraGridRow } from "@/components/remitos/CanteraRemitosGrid";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
-import { Download, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
-import { RemitosControlBar, LiquidadoBadge } from "@/components/remitos/RemitosControlBar";
+import { RemitosControlBar } from "@/components/remitos/RemitosControlBar";
 import { SectorObraField } from "@/components/remitos/SectorObraField";
-import { RemitoFotoField, FotoRemitoBoton } from "@/components/remitos/RemitoFoto";
+import { RemitoFotoField } from "@/components/remitos/RemitoFoto";
 import { MaterialCombo, Pick, useCatalogo, useChoferes, type Material } from "@/components/remitos/MaterialesRemitosPanel";
 import { advertenciaGuardado, AlertaRemito, EstadoLiquidacion, idsFiltrados, sinObra, sinPrecio } from "@/lib/remitosControl";
 import { normalizarMaterial } from "@/lib/materiales";
@@ -35,7 +35,6 @@ const today = () => {
 const num = (v: any) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
 const money = (n: number) => `$${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
 const empty = () => ({ fecha: today(), numero_remito: "", cliente_id: "", obra_destino_id: "", hasta: "", material_id: "", sector_obra: "", cantidad: "", precio_material: "", precio_flete: "", transporte: "cliente", transporte_tercero: "", camion_id: "", chofer_id: "", cantidad_viajes: "", observaciones: "", foto_url: "" });
-const MONEY_COLS = ["Precio material", "Precio flete", "Material $", "Flete $", "Total"];
 
 export function CanteraRemitosPanel() {
   const { user } = useAuth();
@@ -62,14 +61,16 @@ export function CanteraRemitosPanel() {
 
   const { data: remitos = [], isLoading } = useQuery<Row[]>({
     queryKey: ["remitos_cantera"],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
+      const COLS = "id,fecha,numero_remito,cliente_id,obra_destino_id,hasta,material_id,sector_obra,cantidad,precio_material,precio_flete,transporte,transporte_tercero,camion_id,chofer_id,cantidad_viajes,observaciones,foto_url,liquidado,updated_at";
+      const { count, error: ce } = await sb.from("remitos_cantera").select("id", { count: "exact", head: true });
+      if (ce) throw ce;
+      const pages = Math.max(1, Math.ceil((count || 0) / 1000));
+      const res = await Promise.all(Array.from({ length: pages }, (_, i) =>
+        sb.from("remitos_cantera").select(COLS).order("fecha", { ascending: false }).order("id").range(i * 1000, i * 1000 + 999)));
       const all: Row[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from("remitos_cantera").select("*").order("fecha", { ascending: false }).range(from, from + 999);
-        if (error) throw error;
-        all.push(...(data || []));
-        if (!data || data.length < 1000) break;
-      }
+      for (const { data, error } of res) { if (error) throw error; all.push(...(data || [])); }
       return all;
     },
   });
@@ -82,51 +83,55 @@ export function CanteraRemitosPanel() {
   const choferName = useMemo(() => Object.fromEntries((personal || []).map((p: any) => [p.id, `${p.apellido || ""} ${p.nombre || ""}`.trim()])), [personal]) as Record<string, string>;
   const clienteDe = (r: Row) => r.cliente_id || obraCliente[r.obra_destino_id] || "";
 
+  const todas = useMemo(() => remitos.map((r) => {
+    const imp = importesCantera(r);
+    const d: Record<string, string | number> = {
+      Fecha: formatDate(r.fecha),
+      "N° Remito": r.numero_remito || "",
+      Cliente: clienteName[clienteDe(r)] || "",
+      Destino: obraName[r.obra_destino_id] || r.hasta || "",
+      "Sector de obra": r.sector_obra || "",
+      Material: matName[r.material_id] || "",
+      "M³": Number(r.cantidad) || 0,
+      "Precio material": Number(r.precio_material) || 0,
+      "Precio flete": Number(r.precio_flete) || 0,
+      "Material $": imp.material,
+      "Flete $": imp.flete,
+      Total: imp.total,
+      Transporte: nombreTransporteCantera(r, maqName[r.camion_id]),
+      Chofer: choferName[r.chofer_id] || "",
+      Viajes: r.cantidad_viajes || "",
+      Observaciones: r.observaciones || "",
+    };
+    const ctl = { importe: imp.total, obra: String(d.Destino) };
+    const transporte = TRANSPORTES_CANTERA.find((t) => t.value === r.transporte)?.label || "";
+    const vehiculo = r.transporte === "propio" ? maqName[r.camion_id] || "" : r.transporte_tercero || "";
+    return { r, d, alerta: sinPrecio(ctl) || sinObra(ctl), transporte, vehiculo, cli: clienteDe(r), txt: normalizarMaterial(Object.values(d).join(" ") + " " + vehiculo) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [remitos, matName, obraName, clienteName, maqName, choferName, obraCliente]);
+
+  const searchDiferido = useDeferredValue(search);
   const filasBase = useMemo(() => {
-    const q = normalizarMaterial(search);
-    return remitos.map((r) => {
-      const imp = importesCantera(r);
-      const d: Record<string, string | number> = {
-        Fecha: formatDate(r.fecha),
-        "N° Remito": r.numero_remito || "",
-        Cliente: clienteName[clienteDe(r)] || "",
-        Destino: obraName[r.obra_destino_id] || r.hasta || "",
-        "Sector de obra": r.sector_obra || "",
-        Material: matName[r.material_id] || "",
-        "M³": Number(r.cantidad) || 0,
-        "Precio material": Number(r.precio_material) || 0,
-        "Precio flete": Number(r.precio_flete) || 0,
-        "Material $": imp.material,
-        "Flete $": imp.flete,
-        Total: imp.total,
-        Transporte: nombreTransporteCantera(r, maqName[r.camion_id]),
-        Chofer: choferName[r.chofer_id] || "",
-        Viajes: r.cantidad_viajes || "",
-        Observaciones: r.observaciones || "",
-      };
-      return { r, d };
-    }).filter(({ r, d }) => {
+    const terms = normalizarMaterial(searchDiferido).split(" ").filter(Boolean);
+    return todas.filter((x) => {
+      const r = x.r;
       if (desde && r.fecha < desde) return false;
       if (hasta && r.fecha > hasta) return false;
       if (obraF && r.obra_destino_id !== obraF) return false;
-      if (clienteF && clienteDe(r) !== clienteF) return false;
+      if (clienteF && x.cli !== clienteF) return false;
       if (materialF && r.material_id !== materialF) return false;
       if (transpF && r.transporte !== transpF) return false;
-      if (!q) return true;
-      const txt = normalizarMaterial(Object.values(d).join(" "));
-      return q.split(" ").every((t) => txt.includes(t));
+      return terms.every((t) => x.txt.includes(t));
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remitos, matName, obraName, clienteName, maqName, choferName, obraCliente, search, desde, hasta, obraF, clienteF, materialF, transpF]);
+  }, [todas, searchDiferido, desde, hasta, obraF, clienteF, materialF, transpF]);
 
   const filasControl = useMemo(() => filasBase.map(({ r, d }) => ({ id: r.id, cliente: String(d.Cliente || ""), obra: String(d.Destino || ""), importe: Number(d.Total) || 0, liquidado: r.liquidado })), [filasBase]);
   const filas = useMemo(() => { const ok = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alerta as AlertaRemito); return filasBase.filter((x) => ok.has(x.r.id)); }, [filasBase, filasControl, estadoLiq, alerta]);
   const tot = filas.reduce((s, { d }) => ({ m3: s.m3 + Number(d["M³"]), mat: s.mat + Number(d["Material $"]), fl: s.fl + Number(d["Flete $"]), t: s.t + Number(d.Total) }), { m3: 0, mat: 0, fl: 0, t: 0 });
-  const cols = Object.keys(filasBase[0]?.d || { Fecha: 0, "N° Remito": 0, Cliente: 0, Destino: 0, "Sector de obra": 0, Material: 0, "M³": 0, "Precio material": 0, "Precio flete": 0, "Material $": 0, "Flete $": 0, Total: 0, Transporte: 0, Chofer: 0, Viajes: 0, Observaciones: 0 });
   const set = (k: string, v: any) => setF((p) => ({ ...p, [k]: v }));
 
   const openNew = () => { setF(empty()); setEditId(null); setOpen(true); };
-  const openEdit = (r: Row) => { const h = empty() as Row; Object.keys(h).forEach((k) => (h[k] = r[k] == null ? "" : String(r[k]))); setF(h); setEditId(r.id); setOpen(true); };
+  const openEdit = useCallback((r: Row) => { const h = empty() as Row; Object.keys(h).forEach((k) => (h[k] = r[k] == null ? "" : String(r[k]))); setF(h); setEditId(r.id); setOpen(true); }, []);
 
   const crearMaterial = async (nombre: string) => {
     const { data, error } = await sb.from("materiales_catalogo").insert({ nombre, unidad_default: "M3", created_by: user?.id }).select("id,nombre,nombre_normalizado,unidad_default,activo").single();
@@ -251,34 +256,13 @@ export function CanteraRemitosPanel() {
           <Button variant="outline" onClick={exportar} disabled={!filas.length}><Download className="w-4 h-4 mr-1" />Excel cantera</Button>
           <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" />Nuevo remito cantera</Button>
         </div>
-        <div className="rounded-lg border border-border bg-card overflow-auto">
+        <div>
           {isLoading ? (
             <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
           ) : !filas.length ? (
             <p className="p-10 text-center text-muted-foreground">No hay remitos de cantera cargados.</p>
           ) : (
-            <Table>
-              <TableHeader><TableRow>{cols.map((c) => <TableHead key={c} className="whitespace-nowrap">{c}</TableHead>)}<TableHead /></TableRow></TableHeader>
-              <TableBody>
-                {filas.map(({ r, d }) => {
-                  const ctl = { importe: Number(d.Total), obra: String(d.Destino) };
-                  return (
-                    <TableRow key={r.id} className={sinPrecio(ctl) || sinObra(ctl) ? "bg-destructive/10" : ""}>
-                      {cols.map((c) => (
-                        <TableCell key={c} className="whitespace-nowrap">
-                          {MONEY_COLS.includes(c) ? money(Number(d[c])) : typeof d[c] === "number" ? Number(d[c]).toLocaleString("es-AR") : d[c]}
-                        </TableCell>
-                      ))}
-                      <TableCell className="whitespace-nowrap">
-                        <LiquidadoBadge liquidado={r.liquidado} /><FotoRemitoBoton path={r.foto_url} />
-                        <Button size="icon" variant="ghost" aria-label="Editar" onClick={() => openEdit(r)}><Pencil className="w-4 h-4" /></Button>
-                        <Button size="icon" variant="ghost" aria-label="Eliminar" onClick={() => setDeleteId(r.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <CanteraRemitosGrid filas={filas as CanteraGridRow[]} onEdit={openEdit} onDelete={setDeleteId} />
           )}
         </div>
       </div>

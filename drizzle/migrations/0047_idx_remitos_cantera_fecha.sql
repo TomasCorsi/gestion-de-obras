@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS idx_remitos_cantera_fecha ON public.remitos_cantera (fecha DESC, id);
