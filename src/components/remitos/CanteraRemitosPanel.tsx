@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CanteraRemitosGrid, type CanteraGridRow } from "@/components/remitos/CanteraRemitosGrid";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
-import { Download, Loader2, Plus, Search } from "lucide-react";
+import { DollarSign, Download, Loader2, Package, Plus, Receipt, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
 import { RemitosControlBar } from "@/components/remitos/RemitosControlBar";
@@ -113,6 +113,12 @@ export function CanteraRemitosPanel() {
     const vehiculo = [maqName[r.camion_id], r.patente_tercero].filter(Boolean).join(" · ");
     return { r, d, alerta: sinPrecio(ctl) || sinObra(ctl), transporte, vehiculo, cli: clienteDe(r), txt: normalizarMaterial(Object.values(d).join(" ") + " " + vehiculo) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }).sort((a, b) => {
+    const na = String(a.r.numero_remito || "").trim(), nb = String(b.r.numero_remito || "").trim();
+    if (na && !nb) return -1;
+    if (!na && nb) return 1;
+    const c = nb.localeCompare(na, undefined, { numeric: true });
+    return c || String(b.r.fecha || "").localeCompare(String(a.r.fecha || ""));
   }), [remitos, matName, obraName, clienteName, maqName, choferName, obraCliente]);
 
   const searchDiferido = useDeferredValue(search);
@@ -261,6 +267,12 @@ export function CanteraRemitosPanel() {
           <div className="w-52"><Pick label="Material" value={materialF} onChange={setMaterialF} options={matOpts} /></div>
           <div className="w-48"><Pick label="Transporte" value={transpF} onChange={setTranspF} options={TRANSPORTES_CANTERA} /></div>
           {hayFiltros && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteF(""); setObraF(""); setMaterialF(""); setTranspF(""); }}>Limpiar filtros</Button>}
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="card-industrial p-4 flex items-center justify-between"><div><p className="text-2xl font-bold text-foreground">{filas.length}</p><p className="text-sm text-muted-foreground">Total Remitos</p></div><Receipt className="w-8 h-8 text-primary" /></div>
+          <div className="card-industrial p-4 flex items-center justify-between"><div><p className="text-2xl font-bold text-foreground">{filas.reduce((s, { r }) => s + (Number(r.cantidad_viajes) || 0), 0).toLocaleString("es-AR")}</p><p className="text-sm text-muted-foreground">Total Viajes</p></div><Truck className="w-8 h-8 text-success" /></div>
+          <div className="card-industrial p-4 flex items-center justify-between"><div><p className="text-2xl font-bold text-foreground">{tot.m3.toLocaleString("es-AR")} <span className="text-sm text-muted-foreground">M3</span></p><p className="text-sm text-muted-foreground">Cantidad Total</p></div><Package className="w-8 h-8 text-warning" /></div>
+          <div className="card-industrial p-4 flex items-center justify-between"><div><p className="text-2xl font-bold text-foreground">${tot.t.toLocaleString("es-AR")}</p><p className="text-sm text-muted-foreground">Precio Total</p></div><DollarSign className="w-8 h-8 text-muted-foreground" /></div>
         </div>
         <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} />
         <div className="flex flex-wrap items-center gap-2">
