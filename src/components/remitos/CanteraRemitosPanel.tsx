@@ -156,6 +156,7 @@ export function CanteraRemitosPanel() {
     const modo = modoTransporteCantera(f.tipo_transporte);
     const propio = modo === "propio";
     if (propio && !f.camion_id) return toast.error("Elegí la maquinaria (camión) que hizo el viaje");
+    if (modo === "tercero" && !String(f.patente_tercero || "").trim() && !window.confirm("No cargaste la patente del transporte tercero. ¿Guardar igual?")) return;
     const aviso = advertenciaGuardado({ importe: imp.total, obra: f.obra_destino_id || f.hasta });
     if (aviso && !window.confirm(aviso)) return;
     const p: Row = {};
@@ -294,7 +295,7 @@ export function CanteraRemitosPanel() {
             </div>
 
             <SectionTitle>Logística</SectionTitle>
-            <div className="space-y-1.5"><Label className="text-xs truncate block">Desde (Obra)</Label><Input value={ORIGEN} readOnly className="h-9 text-sm bg-muted" /></div>
+            <div className="space-y-1.5"><Label className="text-xs truncate block">Desde (Obra)</Label><Input value={(() => { const o: any = (obras || []).find((x: any) => x.nombre === ORIGEN); return o?.numero ? `${o.numero} - ${ORIGEN}` : ORIGEN; })()} readOnly className="h-9 text-sm bg-muted" /></div>
             <div className="space-y-1.5">
               <Label className="text-xs truncate block">Hasta (Obra)</Label>
               <Combobox options={hastaOpts} value={f.obra_destino_id || f.hasta} onValueChange={(v) => { const esObra = obraOpts.some((o) => o.value === v); if ((esObra ? v : "") !== f.obra_destino_id) set("sector_obra", ""); set("obra_destino_id", esObra ? v : ""); set("hasta", esObra ? "" : v); }} placeholder="Obra destino..." allowCustom customLabel="Usar destino" />
@@ -327,6 +328,7 @@ export function CanteraRemitosPanel() {
             <div className="space-y-1.5"><Label htmlFor="can-pm" className="text-xs truncate block">Precio Material</Label><Input id="can-pm" inputMode="decimal" autoComplete="off" value={f.precio_material} onChange={(e) => set("precio_material", e.target.value)} placeholder="0.00" className="h-9 text-sm" /></div>
             <div className="space-y-1.5"><Label htmlFor="can-pf" className="text-xs truncate block">Precio Flete</Label><Input id="can-pf" inputMode="decimal" autoComplete="off" value={f.precio_flete} onChange={(e) => set("precio_flete", e.target.value)} placeholder="0.00" className="h-9 text-sm" /></div>
             <div className="space-y-1.5"><Label className="text-xs truncate block">Precio Total</Label><Input value={imp.total} readOnly className="h-9 text-sm bg-muted" title={`Material ${money(imp.material)} · Flete ${money(imp.flete)}`} /></div>
+            <div />
             <div className="space-y-1.5">
               <Label className="text-xs truncate block">Forma de Pago</Label>
               <Select value={f.forma_pago || "__none__"} onValueChange={(v) => set("forma_pago", v === "__none__" ? "" : v)}>
@@ -339,7 +341,6 @@ export function CanteraRemitosPanel() {
                 </SelectContent>
               </Select>
             </div>
-            <div />
             <div className="col-span-1 sm:col-span-2 md:col-span-3 space-y-1.5"><Label htmlFor="can-obs" className="text-xs truncate block">Observaciones</Label><Textarea id="can-obs" value={f.observaciones} onChange={(e) => set("observaciones", e.target.value)} className="text-sm h-16 resize-none" placeholder="Observaciones..." /></div>
             <div className="col-span-1 sm:col-span-2 md:col-span-3"><RemitoFotoField value={f.foto_url || ""} onChange={(v) => set("foto_url", v)} /></div>
           </div>
