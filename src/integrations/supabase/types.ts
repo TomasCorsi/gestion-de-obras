@@ -4422,6 +4422,7 @@ export type Database = {
           precio_unitario: number | null
           proveedor: string | null
           recibido_por: string
+          remito_cantera_id: string | null
           remito_local: string | null
           remito_material_id: string | null
           remito_tercero: string | null
@@ -4465,6 +4466,7 @@ export type Database = {
           precio_unitario?: number | null
           proveedor?: string | null
           recibido_por: string
+          remito_cantera_id?: string | null
           remito_local?: string | null
           remito_material_id?: string | null
           remito_tercero?: string | null
@@ -4507,6 +4509,7 @@ export type Database = {
           precio_unitario?: number | null
           proveedor?: string | null
           recibido_por?: string
+          remito_cantera_id?: string | null
           remito_local?: string | null
           remito_material_id?: string | null
           remito_tercero?: string | null
@@ -4534,6 +4537,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "remitos_remito_cantera_id_fkey"
+            columns: ["remito_cantera_id"]
+            isOneToOne: false
+            referencedRelation: "remitos_cantera"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "remitos_remito_material_id_fkey"
             columns: ["remito_material_id"]
             isOneToOne: false
@@ -4545,6 +4555,138 @@ export type Database = {
             columns: ["viaje_id"]
             isOneToOne: false
             referencedRelation: "viajes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      remitos_cantera: {
+        Row: {
+          camion_id: string | null
+          cantidad: number
+          cantidad_viajes: number | null
+          chofer_id: string | null
+          cliente_id: string | null
+          created_at: string
+          created_by: string | null
+          fecha: string
+          foto_url: string | null
+          hasta: string | null
+          id: string
+          liquidado: boolean
+          liquidado_at: string | null
+          liquidado_by: string | null
+          material_id: string | null
+          numero_remito: string | null
+          obra_destino_id: string | null
+          observaciones: string | null
+          precio_flete: number
+          precio_material: number
+          sector_obra: string | null
+          transporte: string
+          transporte_tercero: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          camion_id?: string | null
+          cantidad?: number
+          cantidad_viajes?: number | null
+          chofer_id?: string | null
+          cliente_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          fecha?: string
+          foto_url?: string | null
+          hasta?: string | null
+          id?: string
+          liquidado?: boolean
+          liquidado_at?: string | null
+          liquidado_by?: string | null
+          material_id?: string | null
+          numero_remito?: string | null
+          obra_destino_id?: string | null
+          observaciones?: string | null
+          precio_flete?: number
+          precio_material?: number
+          sector_obra?: string | null
+          transporte?: string
+          transporte_tercero?: string | null
+          updated_at?: string
+        }
+        Update: {
+          camion_id?: string | null
+          cantidad?: number
+          cantidad_viajes?: number | null
+          chofer_id?: string | null
+          cliente_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          fecha?: string
+          foto_url?: string | null
+          hasta?: string | null
+          id?: string
+          liquidado?: boolean
+          liquidado_at?: string | null
+          liquidado_by?: string | null
+          material_id?: string | null
+          numero_remito?: string | null
+          obra_destino_id?: string | null
+          observaciones?: string | null
+          precio_flete?: number
+          precio_material?: number
+          sector_obra?: string | null
+          transporte?: string
+          transporte_tercero?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remitos_cantera_camion_id_fkey"
+            columns: ["camion_id"]
+            isOneToOne: false
+            referencedRelation: "maquinarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remitos_cantera_chofer_id_fkey"
+            columns: ["chofer_id"]
+            isOneToOne: false
+            referencedRelation: "personal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remitos_cantera_chofer_id_fkey"
+            columns: ["chofer_id"]
+            isOneToOne: false
+            referencedRelation: "personal_legajo_lookup"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remitos_cantera_chofer_id_fkey"
+            columns: ["chofer_id"]
+            isOneToOne: false
+            referencedRelation: "personal_selector"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remitos_cantera_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remitos_cantera_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materiales_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remitos_cantera_obra_destino_id_fkey"
+            columns: ["obra_destino_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
             referencedColumns: ["id"]
           },
         ]

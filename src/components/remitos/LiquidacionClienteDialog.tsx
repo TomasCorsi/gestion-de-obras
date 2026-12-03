@@ -75,7 +75,7 @@ export function LiquidacionClienteDialog({
   const { itemsMap } = useRemitoItemsMap();
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
-  const [secciones, setSecciones] = useState<Set<SeccionRemito>>(new Set(["Viajes", "Materiales", "Máquinas"]));
+  const [secciones, setSecciones] = useState<Set<SeccionRemito>>(new Set(["Viajes", "Materiales", "Máquinas", "Cantera"]));
   const { data: otrosAll = [], isLoading: cargandoOtros } = useQuery({
     queryKey: ["liquidacion_remitos_otros"],
     queryFn: fetchRenglonesOtros,
@@ -150,7 +150,7 @@ export function LiquidacionClienteDialog({
       map[key].precioTotal += r.importe || 0;
     });
   };
-  const ordenSeccion = (t: TipoResumen) => ["Viajes", "Materiales", "Máquinas"].indexOf(t.seccion || "Viajes");
+  const ordenSeccion = (t: TipoResumen) => ["Viajes", "Materiales", "Máquinas", "Cantera"].indexOf(t.seccion || "Viajes");
 
   // Get unique types for selected clients
   const tiposUnicos = useMemo(() => {
@@ -665,11 +665,11 @@ export function LiquidacionClienteDialog({
       };
     }
 
-    for (const sec of ["Materiales", "Máquinas"] as const) {
+    for (const sec of ["Materiales", "Máquinas", "Cantera"] as const) {
       const rows = otrosCliente.filter((r) => r.seccion === sec).sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
       if (!rows.length) continue;
       const wsO = wb.addWorksheet(`Detalle ${sec}`, { views: [{ state: "frozen", ySplit: 1 }] });
-      const hs = ["Fecha", "N° Remito", "Cliente", "Obra", sec === "Materiales" ? "Material" : "Máquina", "Cantidad", "Unidad", "Precio Unitario", "Importe"];
+      const hs = ["Fecha", "N° Remito", "Cliente", "Obra", sec === "Máquinas" ? "Máquina" : "Material", "Cantidad", "Unidad", "Precio Unitario", "Importe"];
       wsO.columns = hs.map((h) => ({ width: ["Cliente", "Obra", "Material", "Máquina"].includes(h) ? 30 : 15 }));
       applyHeaderStyle(wsO.addRow(hs));
       rows.forEach((r) => {
@@ -717,8 +717,9 @@ export function LiquidacionClienteDialog({
     viajes: [...new Set(viajesIncluidos.map((r) => r.id))],
     materiales: [...new Set(otrosCliente.filter((r) => r.seccion === "Materiales").map((r) => r.remitoId))],
     maquinas: [...new Set(otrosCliente.filter((r) => r.seccion === "Máquinas").map((r) => r.remitoId))],
+    cantera: [...new Set(otrosCliente.filter((r) => r.seccion === "Cantera").map((r) => r.remitoId))],
   };
-  const totalAMarcar = idsPorTipo.viajes.length + idsPorTipo.materiales.length + idsPorTipo.maquinas.length;
+  const totalAMarcar = idsPorTipo.viajes.length + idsPorTipo.materiales.length + idsPorTipo.maquinas.length + idsPorTipo.cantera.length;
   const yaLiquidadosEnSeleccion = viajesIncluidos.filter((r) => r.liquidado).length + new Set(otrosCliente.filter((r) => r.liquidado).map((r) => r.remitoId)).size;
   const excluidosLiquidados = incluirLiquidados ? 0 : paraLiquidar(remitosBase.filter((r) => enRango(r.fecha, desde, hasta)), false).yaLiquidados + new Set(otrosAll.filter((r) => r.liquidado && enRango(r.fecha, desde, hasta)).map((r) => r.remitoId)).size;
   const sinPrecioSeleccion = viajesIncluidos.filter((r) => !((r.precio_total || 0) + totalItems(itemsMap[r.id]))).length + new Set(otrosCliente.filter((r) => !r.importe).map((r) => r.remitoId)).size;
@@ -741,6 +742,7 @@ export function LiquidacionClienteDialog({
         qc.invalidateQueries({ queryKey: ["liquidacion_remitos_otros"] }),
         qc.invalidateQueries({ queryKey: ["remitos_materiales"] }),
         qc.invalidateQueries({ queryKey: ["remitos_maquinas"] }),
+        qc.invalidateQueries({ queryKey: ["remitos_cantera"] }),
       ]);
     } catch (e: any) {
       toast.error("No se pudo actualizar: " + (e?.message || e));
@@ -767,7 +769,7 @@ export function LiquidacionClienteDialog({
           <div>
             <span className="text-sm font-medium text-foreground mb-1 block">Tipos de remito a incluir</span>
             <div className="flex flex-wrap gap-4">
-              {(["Viajes", "Materiales", "Máquinas"] as SeccionRemito[]).map((sec) => (
+              {(["Viajes", "Materiales", "Máquinas", "Cantera"] as SeccionRemito[]).map((sec) => (
                 <label key={sec} className="flex items-center gap-2 text-sm cursor-pointer">
                   <Checkbox
                     checked={secciones.has(sec)}
@@ -908,7 +910,7 @@ export function LiquidacionClienteDialog({
                     {resumen.map((r) => (
                       <TableRow key={r.tipo}>
                         <TableCell className="text-muted-foreground">{r.seccion || "Viajes"}</TableCell>
-                        <TableCell className="font-medium">{r.tipo.replace(/^(Materiales|Máquinas) · /, "")}</TableCell>
+                        <TableCell className="font-medium">{r.tipo.replace(/^(Materiales|Máquinas|Cantera) · /, "")}</TableCell>
                         <TableCell className="text-center">{r.viajes}</TableCell>
                         <TableCell className="text-center">
                           {r.cantidad.toLocaleString("es-AR")}

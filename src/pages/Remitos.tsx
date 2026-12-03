@@ -64,6 +64,7 @@ import { toast } from "sonner";
 import { CombustibleRepartidorPanel } from "@/components/gastos/CombustibleRepartidorPanel";
 import { MaquinasRemitosPanel } from "@/components/remitos/MaquinasRemitosPanel";
 import { MaterialesRemitosPanel } from "@/components/remitos/MaterialesRemitosPanel";
+import { CanteraRemitosPanel } from "@/components/remitos/CanteraRemitosPanel";
 import { ExportRemitosDialog } from "@/components/remitos/ExportRemitosDialog";
 
 // Lazy-load heavy dialogs to keep initial Remitos render snappy
@@ -604,6 +605,7 @@ export default function Remitos() {
     { v: "viajes", l: "Remitos de viajes" },
     { v: "materiales", l: "Remitos de materiales" },
     { v: "maquinas", l: "Remitos de máquinas" },
+    { v: "cantera", l: "Remitos cantera" },
   ];
   const TipoTabs = () => (
     <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -671,12 +673,12 @@ export default function Remitos() {
     );
   }
 
-  if (tipoRemito === "materiales" || tipoRemito === "maquinas") {
+  if (tipoRemito === "materiales" || tipoRemito === "maquinas" || tipoRemito === "cantera") {
     return (
       <MainLayout title="Remitos" subtitle="Gestión de remitos y entregas">
         <SeccionTabs />
         <div><TipoTabs /></div>
-        {tipoRemito === "materiales" ? <MaterialesRemitosPanel /> : <MaquinasRemitosPanel />}
+        {tipoRemito === "materiales" ? <MaterialesRemitosPanel /> : tipoRemito === "cantera" ? <CanteraRemitosPanel /> : <MaquinasRemitosPanel />}
         {sharedDialogs}
       </MainLayout>
     );

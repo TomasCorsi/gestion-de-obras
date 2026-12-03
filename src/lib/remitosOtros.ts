@@ -3,6 +3,7 @@ import type { RemitoWithRelations } from "@/hooks/useRemitos";
 import type { RemitoItem } from "@/hooks/useRemitoItems";
 import type { RenglonRemito } from "@/lib/remitosResumen";
 import { nombreTransporteMaterial } from "@/lib/remitoMaterialTransporte";
+import { importesCantera, nombreTransporteCantera } from "@/lib/remitosCantera";
 
 const sb = supabase as any;
 type Row = Record<string, any>;
@@ -21,7 +22,7 @@ const MOV: Record<string, string> = { ingreso_proveedor: "Ingreso de proveedor",
 
 /** Trae remitos de materiales y de máquinas normalizados como renglones. */
 export async function fetchRenglonesOtros(): Promise<RenglonRemito[]> {
-  const [obras, clientes, maqs, provs, cat, mats, matItems, maqRem] = await Promise.all([
+  const [obras, clientes, maqs, provs, cat, mats, matItems, maqRem, cant] = await Promise.all([
     all("obras", "id,nombre,numero,cliente_id"),
     all("clientes", "id,nombre"),
     all("maquinarias", "id,codigo,nombre,patente"),
@@ -30,6 +31,7 @@ export async function fetchRenglonesOtros(): Promise<RenglonRemito[]> {
     all("remitos_materiales", "*"),
     all("remito_material_items", "*"),
     all("remitos_maquinas", "*, remito_maquina_items(*)"),
+    all("remitos_cantera", "*"),
   ]);
   const by = (rs: Row[]) => Object.fromEntries(rs.map((r) => [r.id, r]));
   const O = by(obras), C = by(clientes), M = by(maqs), P = by(provs), CAT = by(cat);
@@ -66,6 +68,19 @@ export async function fetchRenglonesOtros(): Promise<RenglonRemito[]> {
         extra: { Patente: m?.patente || "", Operador: i.operador || "", Observaciones: r.observaciones || "" },
       });
     }
+  }
+  for (const r of cant) {
+    const obra = O[r.obra_destino_id];
+    const imp = importesCantera(r);
+    const camion = M[r.camion_id] ? [M[r.camion_id].codigo, M[r.camion_id].nombre].filter(Boolean).join(" - ") : undefined;
+    out.push({
+      seccion: "Cantera", remitoId: r.id, liquidado: !!r.liquidado, fecha: r.fecha, numero: r.numero_remito || "",
+      cliente: (r.cliente_id && C[r.cliente_id]?.nombre) || (obra?.cliente_id && C[obra.cliente_id]?.nombre) || "",
+      obra: obraLbl(r.obra_destino_id) || r.hasta || "", detalle: CAT[r.material_id]?.nombre || "",
+      cantidad: Number(r.cantidad) || 0, unidad: "M3", precioUnitario: (Number(r.precio_material) || 0) + (Number(r.precio_flete) || 0), importe: imp.total,
+      viajes: r.cantidad_viajes || undefined,
+      extra: { "Precio material": Number(r.precio_material) || 0, "Precio flete": Number(r.precio_flete) || 0, "Importe material": imp.material, "Importe flete": imp.flete, "Sector de obra": r.sector_obra || "", Transporte: nombreTransporteCantera(r, camion), Observaciones: r.observaciones || "" },
+    });
   }
   return out;
 }

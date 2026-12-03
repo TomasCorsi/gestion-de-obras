@@ -316,6 +316,13 @@
       "when": 1796138013180,
       "tag": "0044_ventas_factura_x_remitos",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796303397801,
+      "tag": "0045_create_remitos_cantera",
+      "breakpoints": true
     }
   ]
 }

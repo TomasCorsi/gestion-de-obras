@@ -31,7 +31,7 @@ import { formatearNombreMaterial, normalizarMaterial, totalRemitoMateriales } fr
 import { datosTransporteMaterial, nombreTransporteMaterial } from "@/lib/remitoMaterialTransporte";
 
 type Row = Record<string, any>;
-interface Material { id: string; nombre: string; nombre_normalizado: string; unidad_default: string; activo: boolean }
+export interface Material { id: string; nombre: string; nombre_normalizado: string; unidad_default: string; activo: boolean }
 interface Renglon { material_id: string; cantidad: string; unidad: string; precio_unitario: string }
 
 const MOVIMIENTOS: Record<string, string> = {
@@ -54,7 +54,7 @@ const money = (n: number) => `$${n.toLocaleString("es-AR", { maximumFractionDigi
 const emptyHead = () => ({ fecha: today(), numero_remito: "", movimiento: "ingreso_proveedor", proveedor_id: "", obra_origen_id: "", obra_destino_id: "", transporte: "proveedor", transporte_tercero: "", camion_id: "", chofer_id: "", cantidad_viajes: "", observaciones: "", foto_url: "", sector_obra: "" });
 const emptyRenglon = (): Renglon => ({ material_id: "", cantidad: "", unidad: "UN", precio_unitario: "" });
 
-function Pick({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; keywords?: string }[] }) {
+export function Pick({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; keywords?: string }[] }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const sel = options.find((o) => o.value === value);
@@ -89,7 +89,7 @@ function Pick({ label, value, onChange, options }: { label: string; value: strin
   );
 }
 
-function useChoferes() {
+export function useChoferes() {
   return useQuery<{ id: string; nombre: string | null; apellido: string | null; rol: string }[]>({
     queryKey: ["personal_selector_choferes"],
     queryFn: async () => {
@@ -101,7 +101,7 @@ function useChoferes() {
   });
 }
 
-function useCatalogo() {
+export function useCatalogo() {
   return useQuery<Material[]>({
     queryKey: ["materiales_catalogo"],
     queryFn: async () => {
@@ -112,7 +112,7 @@ function useCatalogo() {
   });
 }
 
-function MaterialCombo({ value, catalogo, onPick, onCreate }: { value: string; catalogo: Material[]; onPick: (m: Material) => void; onCreate: (nombre: string) => Promise<void> }) {
+export function MaterialCombo({ value, catalogo, onPick, onCreate }: { value: string; catalogo: Material[]; onPick: (m: Material) => void; onCreate: (nombre: string) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const sel = catalogo.find((m) => m.id === value);

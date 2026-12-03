@@ -1,7 +1,7 @@
 import { normalizarNombre } from "@/lib/obraMatch";
 
-export type SeccionRemito = "Viajes" | "Materiales" | "Máquinas";
-export const SECCIONES: SeccionRemito[] = ["Viajes", "Materiales", "Máquinas"];
+export type SeccionRemito = "Viajes" | "Materiales" | "Máquinas" | "Cantera";
+export const SECCIONES: SeccionRemito[] = ["Viajes", "Materiales", "Máquinas", "Cantera"];
 
 /** Renglón normalizado de cualquier tipo de remito (para exportar y liquidar). */
 export interface RenglonRemito {
@@ -22,7 +22,7 @@ export interface RenglonRemito {
 }
 
 export interface TotalesSeccion { seccion: SeccionRemito; remitos: number; renglones: number; importe: number; sinPrecio: number }
-export interface FilaPivot { nombre: string; Viajes: number; Materiales: number; Máquinas: number; total: number }
+export interface FilaPivot { nombre: string; Viajes: number; Materiales: number; Máquinas: number; Cantera: number; total: number }
 
 export function enRango(fecha: string | null, desde?: string, hasta?: string) {
   if (!desde && !hasta) return true;
@@ -48,7 +48,7 @@ export function pivotPor(rows: RenglonRemito[], campo: "cliente" | "obra"): Fila
   for (const r of rows) {
     const nombre = (r[campo] || "").trim() || "(Sin asignar)";
     const key = normalizarNombre(nombre);
-    const f = map.get(key) || { nombre, Viajes: 0, Materiales: 0, Máquinas: 0, total: 0 };
+    const f = map.get(key) || { nombre, Viajes: 0, Materiales: 0, Máquinas: 0, Cantera: 0, total: 0 };
     f[r.seccion] += r.importe || 0;
     f.total += r.importe || 0;
     map.set(key, f);

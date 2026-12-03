@@ -39,7 +39,7 @@ export function ExportRemitosDialog({ open, onOpenChange, remitos, itemsMap, his
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>Exportar remitos a Excel</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">Un archivo con una hoja de resumen general y una hoja por tipo: Viajes, Materiales y Máquinas.</p>
+        <p className="text-sm text-muted-foreground">Un archivo con una hoja de resumen general y una hoja por tipo: Viajes, Materiales, Máquinas y Cantera.</p>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label htmlFor="exp-desde" className="text-xs">Desde</Label><Input id="exp-desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="exp-hasta" className="text-xs">Hasta</Label><Input id="exp-hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>

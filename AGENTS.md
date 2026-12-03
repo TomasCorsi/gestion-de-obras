@@ -21,3 +21,4 @@
 - Sales invoices link remitos through contab_cbte_remitos (one row per remito, unique per remito, freed by trigger on annulment); remito tables stay untouched so liquidation rules are unaffected.
 - X-type sales vouchers (FA_X/NC_X) carry no CAE, VAT or perceptions (DB check) and are excluded from fiscal VAT books via shared helpers in src/lib/ventas.ts.
 - Sales invoice PDFs are generated client-side from the stored voucher snapshot (fiscal data, items, linked remitos) via a lazily loaded jsPDF generator; AFIP QR only when a CAE exists and never for X vouchers, so the PDF mirrors exactly what was recorded.
+- Quarry receipts (remitos_cantera) store material and freight prices per m³ separately; an own-truck receipt keeps exactly one linked driver trip in remitos via remito_cantera_id (cascade on delete), so trips are never duplicated.

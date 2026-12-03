@@ -21,7 +21,7 @@ function hojaDetalle(wb: ExcelJS.Workbook, nombre: string, rows: RenglonRemito[]
   const ws = wb.addWorksheet(nombre, { views: [{ state: "frozen", ySplit: 1 }] });
   const extras = [...new Set(rows.flatMap((r) => Object.keys(r.extra || {})))];
   const conViajes = nombre === "Viajes";
-  const cols = ["Fecha", "N° Remito", "Cliente", "Obra", nombre === "Máquinas" ? "Máquina" : nombre === "Materiales" ? "Material" : "Tipo / Concepto", ...(conViajes ? ["Viajes"] : []), "Cantidad", "Unidad", "Precio unit.", "Importe", ...extras];
+  const cols = ["Fecha", "N° Remito", "Cliente", "Obra", nombre === "Máquinas" ? "Máquina" : nombre === "Materiales" || nombre === "Cantera" ? "Material" : "Tipo / Concepto", ...(conViajes ? ["Viajes"] : []), "Cantidad", "Unidad", "Precio unit.", "Importe", ...extras];
   header(ws.addRow(cols));
   const sorted = [...rows].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "") || a.numero.localeCompare(b.numero));
   sorted.forEach((r, i) => {
@@ -59,7 +59,7 @@ function hojaResumen(wb: ExcelJS.Workbook, rows: RenglonRemito[], periodo: strin
     title(ws, campo === "cliente" ? "Por cliente" : "Por obra", 5);
     header(ws.addRow([campo === "cliente" ? "Cliente" : "Obra", ...SECCIONES, "Total"]));
     const p = pivotPor(rows, campo);
-    p.forEach((f) => { const r = ws.addRow([f.nombre, f.Viajes, f.Materiales, f.Máquinas, f.total]); for (let c = 2; c <= 5; c++) r.getCell(c).numFmt = MONEY; });
+    p.forEach((f) => { const r = ws.addRow([f.nombre, f.Viajes, f.Materiales, f.Máquinas, f.Cantera, f.total]); for (let c = 2; c <= 6; c++) r.getCell(c).numFmt = MONEY; });
     const s = ws.addRow(["TOTAL", ...SECCIONES.map((k) => p.reduce((a, f) => a + f[k], 0)), p.reduce((a, f) => a + f.total, 0)]);
     for (let c = 2; c <= 5; c++) s.getCell(c).numFmt = MONEY;
     total(s);
