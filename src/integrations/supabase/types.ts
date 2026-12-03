@@ -4559,6 +4559,139 @@ export type Database = {
           },
         ]
       }
+      remitos_backup_cantera_2026_12: {
+        Row: {
+          cantidad: number | null
+          cantidad_uni: number | null
+          cantidad_viajes: number | null
+          cliente: string | null
+          cliente_cantera: string | null
+          cliente_destino: string | null
+          created_at: string | null
+          created_by: string | null
+          desde: string | null
+          evidencia_url: string | null
+          fecha: string | null
+          firmado: boolean | null
+          forma_pago: string | null
+          hasta: string | null
+          id: string | null
+          liquidado: boolean | null
+          liquidado_at: string | null
+          liquidado_by: string | null
+          maquinaria_id: string | null
+          material: string | null
+          numero: string | null
+          obra_id: string | null
+          observaciones: string | null
+          orden: number | null
+          patente_tercero: string | null
+          precio_calc_mode: string | null
+          precio_total: number | null
+          precio_unitario: number | null
+          proveedor: string | null
+          recibido_por: string | null
+          remito_cantera_id: string | null
+          remito_local: string | null
+          remito_material_id: string | null
+          remito_tercero: string | null
+          row_color: string | null
+          sector_obra: string | null
+          tipo_material: string | null
+          tipo_transporte: string | null
+          unidad: string | null
+          updated_at: string | null
+          viaje_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad?: number | null
+          cantidad_uni?: number | null
+          cantidad_viajes?: number | null
+          cliente?: string | null
+          cliente_cantera?: string | null
+          cliente_destino?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          desde?: string | null
+          evidencia_url?: string | null
+          fecha?: string | null
+          firmado?: boolean | null
+          forma_pago?: string | null
+          hasta?: string | null
+          id?: string | null
+          liquidado?: boolean | null
+          liquidado_at?: string | null
+          liquidado_by?: string | null
+          maquinaria_id?: string | null
+          material?: string | null
+          numero?: string | null
+          obra_id?: string | null
+          observaciones?: string | null
+          orden?: number | null
+          patente_tercero?: string | null
+          precio_calc_mode?: string | null
+          precio_total?: number | null
+          precio_unitario?: number | null
+          proveedor?: string | null
+          recibido_por?: string | null
+          remito_cantera_id?: string | null
+          remito_local?: string | null
+          remito_material_id?: string | null
+          remito_tercero?: string | null
+          row_color?: string | null
+          sector_obra?: string | null
+          tipo_material?: string | null
+          tipo_transporte?: string | null
+          unidad?: string | null
+          updated_at?: string | null
+          viaje_id?: string | null
+        }
+        Update: {
+          cantidad?: number | null
+          cantidad_uni?: number | null
+          cantidad_viajes?: number | null
+          cliente?: string | null
+          cliente_cantera?: string | null
+          cliente_destino?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          desde?: string | null
+          evidencia_url?: string | null
+          fecha?: string | null
+          firmado?: boolean | null
+          forma_pago?: string | null
+          hasta?: string | null
+          id?: string | null
+          liquidado?: boolean | null
+          liquidado_at?: string | null
+          liquidado_by?: string | null
+          maquinaria_id?: string | null
+          material?: string | null
+          numero?: string | null
+          obra_id?: string | null
+          observaciones?: string | null
+          orden?: number | null
+          patente_tercero?: string | null
+          precio_calc_mode?: string | null
+          precio_total?: number | null
+          precio_unitario?: number | null
+          proveedor?: string | null
+          recibido_por?: string | null
+          remito_cantera_id?: string | null
+          remito_local?: string | null
+          remito_material_id?: string | null
+          remito_tercero?: string | null
+          row_color?: string | null
+          sector_obra?: string | null
+          tipo_material?: string | null
+          tipo_transporte?: string | null
+          unidad?: string | null
+          updated_at?: string | null
+          viaje_id?: string | null
+        }
+        Relationships: []
+      }
       remitos_cantera: {
         Row: {
           camion_id: string | null
@@ -4576,6 +4709,7 @@ export type Database = {
           liquidado_at: string | null
           liquidado_by: string | null
           material_id: string | null
+          migrado_de_remito_id: string | null
           numero_remito: string | null
           obra_destino_id: string | null
           observaciones: string | null
@@ -4603,6 +4737,7 @@ export type Database = {
           liquidado_at?: string | null
           liquidado_by?: string | null
           material_id?: string | null
+          migrado_de_remito_id?: string | null
           numero_remito?: string | null
           obra_destino_id?: string | null
           observaciones?: string | null
@@ -4629,6 +4764,7 @@ export type Database = {
           liquidado_at?: string | null
           liquidado_by?: string | null
           material_id?: string | null
+          migrado_de_remito_id?: string | null
           numero_remito?: string | null
           obra_destino_id?: string | null
           observaciones?: string | null
