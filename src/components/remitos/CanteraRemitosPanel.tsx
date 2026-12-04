@@ -246,7 +246,11 @@ export function CanteraRemitosPanel() {
   const obraOpts = (obras || []).map((o: any) => ({ value: o.id, label: o.numero ? `${o.numero} - ${o.nombre}` : o.nombre }));
   const clienteOpts = (clientes || []).map((c: any) => ({ value: c.id, label: c.nombre, keywords: c.cuit || "" }));
   const matOpts = catalogo.map((m) => ({ value: m.id, label: m.nombre }));
-  const camionOpts = (maquinarias || []).map((m: any) => ({ value: m.id, label: maqName[m.id] }));
+  const camionOpts = (maquinarias || []).map((m) => ({
+    value: m.id,
+    label: [maqName[m.id], m.patente].filter(Boolean).join(" · "),
+    searchValue: [m.codigo, m.nombre, m.patente, m.patente?.replace(/[\s-]/g, "")].filter(Boolean).join(" "),
+  }));
   const hastaOpts = f.hasta && !f.obra_destino_id ? [...obraOpts, { value: f.hasta, label: f.hasta }] : obraOpts;
   const transporteOpts = Array.from(new Set([...TIPO_TRANSPORTE_OPTIONS, ...remitos.map((r) => r.transporte_tercero).filter(Boolean), f.tipo_transporte].filter(Boolean))).map((t) => ({ value: t, label: t }));
   const choferOpts = (personal || []).filter((p: any) => p.rol === "chofer" || p.id === f.chofer_id).map((p: any) => ({ value: p.id, label: `${p.apellido || ""} ${p.nombre || ""}`.trim() }));
@@ -325,7 +329,7 @@ export function CanteraRemitosPanel() {
             <SectionTitle>Vehículo</SectionTitle>
             <div className="space-y-1.5">
               <Label className="text-xs truncate block">Maquinaria</Label>
-              <Combobox options={camionOpts} value={f.camion_id} onValueChange={(v) => set("camion_id", v)} placeholder="Maquinaria..." />
+              <Combobox options={camionOpts} value={f.camion_id} onValueChange={(v) => set("camion_id", v)} placeholder="Maquinaria..." searchPlaceholder="Buscar por código, nombre o patente..." />
             </div>
             <div className="space-y-1.5"><Label htmlFor="can-pat" className="text-xs truncate block">Patente Tercero</Label><Input id="can-pat" value={f.patente_tercero} onChange={(e) => set("patente_tercero", e.target.value)} className="h-9 text-sm" placeholder="Patente..." /></div>
             {modoTransporteCantera(f.tipo_transporte) === "propio" ? (
