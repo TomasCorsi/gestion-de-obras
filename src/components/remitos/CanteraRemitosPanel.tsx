@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ColumnFilterHeader } from "@/components/shared/GridFilterToolbar";
 import { CanteraRemitosGrid, canteraFilterValue, type CanteraGridRow } from "@/components/remitos/CanteraRemitosGrid";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { DollarSign, Download, Loader2, Package, Plus, Receipt, Search, Truck } from "lucide-react";
@@ -251,6 +252,13 @@ export function CanteraRemitosPanel() {
     XLSX.utils.book_append_sheet(wb, ws, "Cantera");
     XLSX.writeFile(wb, `remitos_cantera_${today()}.xlsx`);
   };
+  const exportarHistorico = () => {
+    const ws = XLSX.utils.json_to_sheet([...todas].sort((a, b) => String(a.r.fecha || "").localeCompare(String(b.r.fecha || ""))).map((x) => x.d));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Histórico cantera");
+    XLSX.writeFile(wb, `remitos_cantera_historico_${today()}.xlsx`);
+  };
+  const FILTROS_ARRIBA: [string, string][] = [["Cliente", "Cliente"], ["Destino", "Obra"], ["Material", "Material"], ["Sector de obra", "Sector"], ["transporte", "Transporte"], ["vehiculo", "Vehículo"]];
 
   const obraOpts = (obras || []).map((o: any) => ({ value: o.id, label: o.numero ? `${o.numero} - ${o.nombre}` : o.nombre }));
   const clienteOpts = (clientes || []).map((c: any) => ({ value: c.id, label: c.nombre, keywords: c.cuit || "" }));
@@ -275,6 +283,11 @@ export function CanteraRemitosPanel() {
           </div>
           <div className="space-y-1"><Label className="text-xs">Desde</Label><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-9 w-40" /></div>
           <div className="space-y-1"><Label className="text-xs">Hasta</Label><Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-9 w-40" /></div>
+          {FILTROS_ARRIBA.map(([col, t]) => (
+            <div key={col} className={`h-9 px-2 rounded-md border flex items-center text-sm ${columnFilters[col]?.size ? "border-primary text-primary" : "border-input"}`}>
+              <ColumnFilterHeader column={col} title={columnFilters[col]?.size ? `${t} (${columnFilters[col].size})` : t} getUniqueValues={getUniqueValues} columnFilters={columnFilters} toggleColumnFilter={toggleColumnFilter} clearColumnFilter={clearColumnFilter} setColumnFilters={setColumnFilters} />
+            </div>
+          ))}
           {hayFiltros && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setColRaw(""); }}>Limpiar filtros</Button>}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -288,6 +301,7 @@ export function CanteraRemitosPanel() {
           <span className="text-sm text-muted-foreground">{filas.length} remitos · {tot.m3.toLocaleString("es-AR")} m³ · Material {money(tot.mat)} · Flete {money(tot.fl)} · Total {money(tot.t)}</span>
           <div className="flex-1" />
           <Button variant="outline" onClick={exportar} disabled={!filas.length}><Download className="w-4 h-4 mr-1" />Excel cantera</Button>
+          <Button variant="outline" onClick={exportarHistorico} disabled={!todas.length}><Download className="w-4 h-4 mr-1" />Excel histórico</Button>
           <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" />Nuevo remito cantera</Button>
         </div>
         <div>
