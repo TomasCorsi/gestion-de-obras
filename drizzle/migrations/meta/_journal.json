@@ -351,6 +351,13 @@
       "when": 1796310389626,
       "tag": "0049_ordenes_de_pago",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796413296625,
+      "tag": "0050_lock_backup_precios_cantera",
+      "breakpoints": true
     }
   ]
 }

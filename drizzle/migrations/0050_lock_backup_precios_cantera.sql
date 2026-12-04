@@ -1,0 +1,1 @@
+ALTER TABLE public.remitos_cantera_backup_precios_2026_12 ENABLE ROW LEVEL SECURITY;

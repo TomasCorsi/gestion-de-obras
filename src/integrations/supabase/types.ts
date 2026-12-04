@@ -4911,6 +4911,28 @@ export type Database = {
           },
         ]
       }
+      remitos_cantera_backup_precios_2026_12: {
+        Row: {
+          cantidad: number | null
+          id: string | null
+          precio_flete: number | null
+          precio_material: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          cantidad?: number | null
+          id?: string | null
+          precio_flete?: number | null
+          precio_material?: number | null
+        }
+        Update: {
+          cantidad?: number | null
+          id?: string | null
+          precio_flete?: number | null
+          precio_material?: number | null
+        }
+        Relationships: []
+      }
       remitos_maquinas: {
         Row: {
           cantidad: number
