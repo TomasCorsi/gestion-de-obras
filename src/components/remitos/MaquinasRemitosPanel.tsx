@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
 import { importeMaquinaLinea, MaquinaLineaInput, nuevaMaquinaLinea, prepararMaquinaLineas, validarMaquinaLineas } from "@/lib/remitos-maquinas";
 import type { Tables } from "@/integrations/supabase/types";
+import { MultiSelectFilter } from "@/components/shared/MultiSelectFilter";
+import { listaFiltro, pasaFiltro, unirFiltro } from "@/lib/filtroMulti";
 import { RemitosControlBar, LiquidadoBadge } from "@/components/remitos/RemitosControlBar";
 import { RemitoFotoField, FotoRemitoBoton } from "@/components/remitos/RemitoFoto";
 import { advertenciaGuardado, AlertaRemito, EstadoLiquidacion, idsFiltrados, sinObra, sinPrecio } from "@/lib/remitosControl";
@@ -118,8 +120,8 @@ export function MaquinasRemitosPanel() {
     "Nota máquina": l.observaciones, Observaciones: r.observaciones || "",
   });
   const filteredBase = receipts.filter(r => (!desde || r.fecha >= desde) && (!hasta || r.fecha <= hasta) &&
-    (!clienteFilter || clienteDe(r) === clienteFilter) && (!obraFilter || r.obra_id === obraFilter) &&
-    (!maqFilter || receiptLines(r).some(l => l.maquinaria_id === maqFilter)) && (!unidadFilter || receiptLines(r).some(l => l.unidad === unidadFilter)) && (!search.trim() || receiptLines(r).some((l, i) => Object.values(display(r, l, i)).join(" ").toLowerCase().includes(search.trim().toLowerCase()))));
+    pasaFiltro(clienteFilter, clienteDe(r)) && pasaFiltro(obraFilter, r.obra_id) &&
+    pasaFiltro(maqFilter, ...receiptLines(r).map(l => l.maquinaria_id)) && pasaFiltro(unidadFilter, ...receiptLines(r).map(l => l.unidad)) && (!search.trim() || receiptLines(r).some((l, i) => Object.values(display(r, l, i)).join(" ").toLowerCase().includes(search.trim().toLowerCase()))));
   const filasControl = filteredBase.map(r => ({ id: r.id, cliente: labelOf(clienteOptions, clienteDe(r)), obra: labelOf(obraOptions, r.obra_id), importe: receiptLines(r).reduce((s, l) => s + importeMaquinaLinea(l), 0), liquidado: r.liquidado }));
   const idsOk = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alerta as AlertaRemito);
   const filtered = filteredBase.filter(r => idsOk.has(r.id) && pasaFiltroFactura(factMaqMap, r.id, factMaq as EstadoFactura));
@@ -180,17 +182,17 @@ export function MaquinasRemitosPanel() {
       <div className="relative w-64 max-w-full"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar remitos de máquinas" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..." className="pl-8 h-9" /></div>
       <div className="space-y-1"><Label htmlFor="maq-desde" className="text-xs">Desde</Label><Input id="maq-desde" type="date" value={desde} onChange={e => setDesde(e.target.value)} className="h-9 w-40" /></div>
       <div className="space-y-1"><Label htmlFor="maq-hasta" className="text-xs">Hasta</Label><Input id="maq-hasta" type="date" value={hasta} onChange={e => setHasta(e.target.value)} className="h-9 w-40" /></div>
-      <div className="w-52"><Lookup label="Cliente" value={clienteFilter} options={clienteOptions} onChange={setClienteFilter} /></div>
-      <div className="w-52"><Lookup label="Obra" value={obraFilter} options={obraOptions} onChange={setObraFilter} /></div>
-      <div className="w-52"><Lookup label="Máquina" value={maqFilter} options={maqOptions} onChange={setMaqFilter} /></div>
-      <div className="w-36"><Lookup label="Se cobra por" value={unidadFilter} options={UNIDAD_OPTS} onChange={setUnidadFilter} /></div>
+      <MultiSelectFilter className="w-[200px]" allLabel="Cliente (todos)" itemsLabel="clientes" placeholder="Buscar..." options={clienteOptions} selected={listaFiltro(clienteFilter)} onChange={(v) => setClienteFilter(unirFiltro(v))} />
+      <MultiSelectFilter className="w-[200px]" allLabel="Obra (todos)" itemsLabel="obras" placeholder="Buscar..." options={obraOptions} selected={listaFiltro(obraFilter)} onChange={(v) => setObraFilter(unirFiltro(v))} />
+      <MultiSelectFilter className="w-[200px]" allLabel="Máquina (todos)" itemsLabel="máquinas" placeholder="Buscar..." options={maqOptions} selected={listaFiltro(maqFilter)} onChange={(v) => setMaqFilter(unirFiltro(v))} />
+      <MultiSelectFilter className="w-[160px]" allLabel="Se cobra por (todos)" itemsLabel="unidades" placeholder="Buscar..." options={UNIDAD_OPTS} selected={listaFiltro(unidadFilter)} onChange={(v) => setUnidadFilter(unirFiltro(v))} />
       {(search || desde || hasta || clienteFilter || obraFilter || maqFilter || unidadFilter) && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteFilter(""); setObraFilter(""); setMaqFilter(""); setUnidadFilter(""); }}>Limpiar filtros</Button>}
     </div>
     <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} factura={factMaq} onFactura={setFactMaq} />
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-muted-foreground">{filtered.length} remitos · Total {money(total)}</span>
       <div className="flex-1" />
-      <Button variant="outline" onClick={exportar} disabled={!filtered.length || isError}><Download className="w-4 h-4 mr-1" />Excel máquinas</Button>
+      <Button variant="outline" onClick={exportar} disabled={!filtered.length || isError}><Download className="w-4 h-4 mr-1" />Excel</Button>
       <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" />Nuevo remito</Button>
     </div>
     <div className="border border-border overflow-auto rounded-md">

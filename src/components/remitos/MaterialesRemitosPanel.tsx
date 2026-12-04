@@ -23,6 +23,8 @@ import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { ChevronsUpDown, Download, Loader2, Merge, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
+import { MultiSelectFilter } from "@/components/shared/MultiSelectFilter";
+import { listaFiltro, pasaFiltro, unirFiltro } from "@/lib/filtroMulti";
 import { RemitosControlBar, LiquidadoBadge } from "@/components/remitos/RemitosControlBar";
 import { SectorObraField } from "@/components/remitos/SectorObraField";
 import { RemitoFotoField, FotoRemitoBoton } from "@/components/remitos/RemitoFoto";
@@ -317,12 +319,12 @@ export function MaterialesRemitosPanel() {
     return out.filter(({ remito: r, d, materialId, unidad }) => {
       if (desde && r.fecha < desde) return false;
       if (hasta && r.fecha > hasta) return false;
-      if (obraF && r.obra_destino_id !== obraF && r.obra_origen_id !== obraF) return false;
-      if (clienteF && obraCliente[r.obra_destino_id] !== clienteF) return false;
-      if (materialF && materialId !== materialF) return false;
-      if (sectorF && r.sector_obra !== sectorF) return false;
-      if (provF && r.proveedor_id !== provF) return false;
-      if (unidadF && unidad !== unidadF) return false;
+      if (!pasaFiltro(obraF, r.obra_destino_id, r.obra_origen_id)) return false;
+      if (!pasaFiltro(clienteF, obraCliente[r.obra_destino_id])) return false;
+      if (!pasaFiltro(materialF, materialId)) return false;
+      if (!pasaFiltro(sectorF, r.sector_obra)) return false;
+      if (!pasaFiltro(provF, r.proveedor_id)) return false;
+      if (!pasaFiltro(unidadF, unidad)) return false;
       if (!q) return true;
       const txt = normalizarMaterial(Object.values(d).join(" "));
       return q.split(" ").every((t) => txt.includes(t));
@@ -469,19 +471,19 @@ export function MaterialesRemitosPanel() {
         </div>
         <div className="space-y-1"><Label className="text-xs">Desde</Label><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-9 w-40" /></div>
         <div className="space-y-1"><Label className="text-xs">Hasta</Label><Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-9 w-40" /></div>
-        <div className="w-52"><Pick label="Cliente" value={clienteF} onChange={setClienteF} options={clienteOpts} /></div>
-        <div className="w-52"><Pick label="Obra" value={obraF} onChange={setObraF} options={obraOpts} /></div>
-        <div className="w-52"><Pick label="Material" value={materialF} onChange={setMaterialF} options={matOpts} /></div>
-        <div className="w-52"><Pick label="Sector de obra" value={sectorF} onChange={setSectorF} options={[...new Set(remitos.map((r) => r.sector_obra).filter(Boolean))].sort().map((v: string) => ({ value: v, label: v }))} /></div>
-        <div className="w-52"><Pick label="Proveedor" value={provF} onChange={setProvF} options={provOpts} /></div>
-        <div className="w-32"><Pick label="Unidad" value={unidadF} onChange={setUnidadF} options={uniOpts} /></div>
-        {(search || desde || hasta || clienteF || obraF || materialF || provF || unidadF) && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteF(""); setObraF(""); setMaterialF(""); setProvF(""); setUnidadF(""); }}>Limpiar filtros</Button>}
+        <MultiSelectFilter className="w-[200px]" allLabel="Cliente (todos)" itemsLabel="clientes" placeholder="Buscar..." options={clienteOpts} selected={listaFiltro(clienteF)} onChange={(v) => setClienteF(unirFiltro(v))} />
+        <MultiSelectFilter className="w-[200px]" allLabel="Obra (todos)" itemsLabel="obras" placeholder="Buscar..." options={obraOpts} selected={listaFiltro(obraF)} onChange={(v) => setObraF(unirFiltro(v))} />
+        <MultiSelectFilter className="w-[200px]" allLabel="Material (todos)" itemsLabel="materiales" placeholder="Buscar..." options={matOpts} selected={listaFiltro(materialF)} onChange={(v) => setMaterialF(unirFiltro(v))} />
+        <MultiSelectFilter className="w-[200px]" allLabel="Sector (todos)" itemsLabel="sectores" placeholder="Buscar..." options={[...new Set(remitos.map((r) => r.sector_obra).filter(Boolean))].sort().map((v: string) => ({ value: v, label: v }))} selected={listaFiltro(sectorF)} onChange={(v) => setSectorF(unirFiltro(v))} />
+        <MultiSelectFilter className="w-[200px]" allLabel="Proveedor (todos)" itemsLabel="proveedores" placeholder="Buscar..." options={provOpts} selected={listaFiltro(provF)} onChange={(v) => setProvF(unirFiltro(v))} />
+        <MultiSelectFilter className="w-[160px]" allLabel="Unidad (todos)" itemsLabel="unidades" placeholder="Buscar..." options={uniOpts} selected={listaFiltro(unidadF)} onChange={(v) => setUnidadF(unirFiltro(v))} />
+        {(search || desde || hasta || clienteF || obraF || materialF || sectorF || provF || unidadF) && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteF(""); setObraF(""); setMaterialF(""); setProvF(""); setUnidadF(""); setSectorF(""); }}>Limpiar filtros</Button>}
       </div>
       <RemitosControlBar filas={filasControl} estado={estadoLiq as EstadoLiquidacion} onEstado={setEstadoLiq} alerta={alerta as AlertaRemito} onAlerta={setAlerta} factura={factMat} onFactura={setFactMat} />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">{filas.length} renglones · Total {money(total)}</span>
         <div className="flex-1" />
-        <Button variant="outline" onClick={exportar} disabled={!filas.length}><Download className="w-4 h-4 mr-1" />Excel materiales</Button>
+        <Button variant="outline" onClick={exportar} disabled={!filas.length}><Download className="w-4 h-4 mr-1" />Excel</Button>
         <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" />Nuevo remito</Button>
       </div>
       <div className="rounded-lg border border-border bg-card overflow-auto">

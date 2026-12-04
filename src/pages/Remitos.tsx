@@ -863,7 +863,7 @@ export default function Remitos() {
           className="gap-2"
         >
           <Plus className="w-4 h-4" />
-          Nuevo
+          Nuevo remito
         </Button>
         <Button
           variant="outline"
@@ -872,7 +872,7 @@ export default function Remitos() {
           title="Solo la grilla de viajes con los filtros aplicados"
         >
           <Download className="w-4 h-4" />
-          Exportar viajes filtrados
+          Excel
         </Button>
         {!loadAll && (
           <Button

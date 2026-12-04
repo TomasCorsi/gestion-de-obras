@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ColumnFilterHeader } from "@/components/shared/GridFilterToolbar";
 import { CanteraRemitosGrid, canteraFilterValue, type CanteraGridRow } from "@/components/remitos/CanteraRemitosGrid";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { DollarSign, Download, Loader2, Package, Plus, Receipt, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
+import { MultiSelectFilter } from "@/components/shared/MultiSelectFilter";
 import { RemitosControlBar } from "@/components/remitos/RemitosControlBar";
 import { SectorObraField } from "@/components/remitos/SectorObraField";
 import { RemitoFotoField } from "@/components/remitos/RemitoFoto";
@@ -88,6 +88,7 @@ export function CanteraRemitosPanel() {
 
   const matName = useMemo(() => Object.fromEntries(catalogo.map((m) => [m.id, m.nombre])), [catalogo]) as Record<string, string>;
   const obraName = useMemo(() => Object.fromEntries((obras || []).map((o: any) => [o.id, o.nombre])), [obras]) as Record<string, string>;
+  const ORIGEN_LABEL = (() => { const o: any = (obras || []).find((x: any) => x.nombre === ORIGEN); return o?.numero ? `${o.numero} - ${ORIGEN}` : ORIGEN; })();
   const obraCliente = useMemo(() => Object.fromEntries((obras || []).map((o: any) => [o.id, o.cliente_id || ""])), [obras]) as Record<string, string>;
   const clienteName = useMemo(() => Object.fromEntries((clientes || []).map((c: any) => [c.id, c.nombre])), [clientes]) as Record<string, string>;
   const maqName = useMemo(() => Object.fromEntries((maquinarias || []).map((m: any) => [m.id, [m.codigo, m.nombre].filter(Boolean).join(" - ")])), [maquinarias]) as Record<string, string>;
@@ -99,6 +100,8 @@ export function CanteraRemitosPanel() {
     const d: Record<string, string | number> = {
       Fecha: formatDate(r.fecha),
       "N° Remito": r.numero_remito || "",
+      Desde: ORIGEN_LABEL,
+      Hasta: obraName[r.obra_destino_id] || r.hasta || "",
       Cliente: clienteName[clienteDe(r)] || "",
       Destino: obraName[r.obra_destino_id] || r.hasta || "",
       "Sector de obra": r.sector_obra || "",
@@ -284,9 +287,10 @@ export function CanteraRemitosPanel() {
           <div className="space-y-1"><Label className="text-xs">Desde</Label><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-9 w-40" /></div>
           <div className="space-y-1"><Label className="text-xs">Hasta</Label><Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-9 w-40" /></div>
           {FILTROS_ARRIBA.map(([col, t]) => (
-            <div key={col} className={`h-9 px-2 rounded-md border flex items-center text-sm ${columnFilters[col]?.size ? "border-primary text-primary" : "border-input"}`}>
-              <ColumnFilterHeader column={col} title={columnFilters[col]?.size ? `${t} (${columnFilters[col].size})` : t} getUniqueValues={getUniqueValues} columnFilters={columnFilters} toggleColumnFilter={toggleColumnFilter} clearColumnFilter={clearColumnFilter} setColumnFilters={setColumnFilters} />
-            </div>
+            <MultiSelectFilter key={col} className="w-[200px]" allLabel={`${t} (todos)`} itemsLabel={t.toLowerCase()} placeholder="Buscar..."
+              options={getUniqueValues(col).map((v) => ({ value: v, label: v || "(Vacío)" }))}
+              selected={[...(columnFilters[col] || [])]}
+              onChange={(vs) => setColumnFilters((prev) => ({ ...prev, [col]: new Set(vs) }))} />
           ))}
           {hayFiltros && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setColRaw(""); }}>Limpiar filtros</Button>}
         </div>
@@ -300,7 +304,7 @@ export function CanteraRemitosPanel() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">{filas.length} remitos · {tot.m3.toLocaleString("es-AR")} m³ · Material {money(tot.mat)} · Flete {money(tot.fl)} · Total {money(tot.t)}</span>
           <div className="flex-1" />
-          <Button variant="outline" onClick={exportar} disabled={!filas.length}><Download className="w-4 h-4 mr-1" />Excel cantera</Button>
+          <Button variant="outline" onClick={exportar} disabled={!filas.length}><Download className="w-4 h-4 mr-1" />Excel</Button>
           <Button variant="outline" onClick={exportarHistorico} disabled={!todas.length}><Download className="w-4 h-4 mr-1" />Excel histórico</Button>
           <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" />Nuevo remito cantera</Button>
         </div>
