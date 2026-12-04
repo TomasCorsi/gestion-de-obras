@@ -1,8 +1,9 @@
-import { memo, useRef } from "react";
+import React, { memo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "@/components/ui/button";
 import { Camera, CheckCircle2, Pencil, Trash2 } from "lucide-react";
 import { abrirFotoRemito } from "@/components/remitos/RemitoFoto";
+import { ColumnFilterHeader } from "@/components/shared/GridFilterToolbar";
 
 export interface CanteraGridRow {
   r: Record<string, any>;
@@ -32,6 +33,18 @@ const COLUMNS: { key: string; label: string; width: number; align?: "right" | "c
   { key: "Observaciones", label: "Observaciones", width: 200 },
   { key: "acciones", label: "Acciones", width: 110, align: "center" },
 ];
+export const CANTERA_FILTER_COLUMNS = ["Fecha", "Destino", "Material", "Sector de obra", "transporte", "vehiculo", "Cliente"];
+export const canteraFilterValue = (x: CanteraGridRow, key: string): string => {
+  const c = COLUMNS.find((k) => k.key === key);
+  return c?.get ? c.get(x) : String(x.d[key] ?? "");
+};
+export interface CanteraFilterProps {
+  columnFilters: Record<string, Set<string>>;
+  getUniqueValues: (column: string) => string[];
+  toggleColumnFilter: (column: string, value: string) => void;
+  clearColumnFilter: (column: string) => void;
+  setColumnFilters: React.Dispatch<React.SetStateAction<Record<string, Set<string>>>>;
+}
 const totalWidth = COLUMNS.reduce((s, c) => s + c.width, 0);
 const alignOf = (a?: string) => (a === "right" ? "justify-end text-right" : a === "center" ? "justify-center text-center" : "");
 
@@ -55,14 +68,14 @@ const Row = memo(function Row({ x, top, onEdit, onDelete }: { x: CanteraGridRow;
   );
 });
 
-export function CanteraRemitosGrid({ filas, onEdit, onDelete }: { filas: CanteraGridRow[]; onEdit: (r: any) => void; onDelete: (id: string) => void }) {
+export function CanteraRemitosGrid({ filas, onEdit, onDelete, filters }: { filas: CanteraGridRow[]; onEdit: (r: any) => void; onDelete: (id: string) => void; filters: CanteraFilterProps }) {
   const ref = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({ count: filas.length, getScrollElement: () => ref.current, estimateSize: () => ROW_HEIGHT, overscan: 12 });
   return (
     <div ref={ref} className="overflow-auto border rounded-md relative bg-card" style={{ height: "calc(100vh - 360px)", minHeight: 400 }} data-testid="cantera-grid">
       <div style={{ width: totalWidth, minWidth: "100%" }}>
         <div className="flex sticky top-0 z-20 bg-muted shadow-sm" style={{ width: totalWidth }}>
-          {COLUMNS.map((c) => <div key={c.key} className={`px-3 py-2 text-xs font-medium border-b border-border flex items-center ${alignOf(c.align)}`} style={{ width: c.width, minWidth: c.width }}>{c.label}</div>)}
+          {COLUMNS.map((c) => <div key={c.key} className={`px-3 py-2 text-xs font-medium border-b border-border flex items-center ${alignOf(c.align)}`} style={{ width: c.width, minWidth: c.width }}>{CANTERA_FILTER_COLUMNS.includes(c.key) ? <ColumnFilterHeader column={c.key} title={c.label} {...filters} /> : c.label}</div>)}
         </div>
         {filas.length === 0 ? (
           <div className="text-center text-muted-foreground py-8 text-sm">No hay remitos de cantera para mostrar</div>

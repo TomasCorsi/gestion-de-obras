@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CanteraRemitosGrid, type CanteraGridRow } from "@/components/remitos/CanteraRemitosGrid";
+import { CanteraRemitosGrid, canteraFilterValue, type CanteraGridRow } from "@/components/remitos/CanteraRemitosGrid";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { DollarSign, Download, Loader2, Package, Plus, Receipt, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -55,10 +55,17 @@ export function CanteraRemitosPanel() {
   const [search, setSearch] = useUrlState<string>({ key: "can_q", defaultValue: "" });
   const [desde, setDesde] = useUrlState<string>({ key: "can_desde", defaultValue: "" });
   const [hasta, setHasta] = useUrlState<string>({ key: "can_hasta", defaultValue: "" });
-  const [clienteF, setClienteF] = useUrlState<string>({ key: "can_cli", defaultValue: "" });
-  const [obraF, setObraF] = useUrlState<string>({ key: "can_obra", defaultValue: "" });
-  const [materialF, setMaterialF] = useUrlState<string>({ key: "can_mat", defaultValue: "" });
-  const [transpF, setTranspF] = useUrlState<string>({ key: "can_tr", defaultValue: "" });
+  const [colRaw, setColRaw] = useUrlState<string>({ key: "can_cols", defaultValue: "" });
+  const columnFilters = useMemo<Record<string, Set<string>>>(() => {
+    try { const o = colRaw ? JSON.parse(colRaw) : {}; return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, new Set(v as string[])])); } catch { return {}; }
+  }, [colRaw]);
+  const setColumnFilters: Dispatch<SetStateAction<Record<string, Set<string>>>> = (u) => {
+    const next = typeof u === "function" ? u(columnFilters) : u;
+    const o = Object.fromEntries(Object.entries(next).filter(([, v]) => v && v.size > 0).map(([k, v]) => [k, [...v]]));
+    setColRaw(Object.keys(o).length ? JSON.stringify(o) : "");
+  };
+  const toggleColumnFilter = (col: string, val: string) => setColumnFilters((prev) => { const s = new Set(prev[col] || []); s.has(val) ? s.delete(val) : s.add(val); return { ...prev, [col]: s }; });
+  const clearColumnFilter = (col: string) => setColumnFilters((prev) => { const n = { ...prev }; delete n[col]; return n; });
   const [estadoLiq, setEstadoLiq] = useUrlState<string>({ key: "can_liq", defaultValue: "" });
   const [alerta, setAlerta] = useUrlState<string>({ key: "can_alerta", defaultValue: "" });
 
@@ -122,19 +129,21 @@ export function CanteraRemitosPanel() {
   }), [remitos, matName, obraName, clienteName, maqName, choferName, obraCliente]);
 
   const searchDiferido = useDeferredValue(search);
-  const filasBase = useMemo(() => {
+  const filasPre = useMemo(() => {
     const terms = normalizarMaterial(searchDiferido).split(" ").filter(Boolean);
     return todas.filter((x) => {
       const r = x.r;
       if (desde && r.fecha < desde) return false;
       if (hasta && r.fecha > hasta) return false;
-      if (obraF && r.obra_destino_id !== obraF) return false;
-      if (clienteF && x.cli !== clienteF) return false;
-      if (materialF && r.material_id !== materialF) return false;
-      if (transpF && r.transporte !== transpF) return false;
       return terms.every((t) => x.txt.includes(t));
     });
-  }, [todas, searchDiferido, desde, hasta, obraF, clienteF, materialF, transpF]);
+  }, [todas, searchDiferido, desde, hasta]);
+  const getUniqueValues = (col: string) => Array.from(new Set(filasPre.map((x) => canteraFilterValue(x as CanteraGridRow, col) || ""))).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const filasBase = useMemo(() => {
+    const act = Object.entries(columnFilters).filter(([, v]) => v.size > 0);
+    if (!act.length) return filasPre;
+    return filasPre.filter((x) => act.every(([c, v]) => v.has(canteraFilterValue(x as CanteraGridRow, c) || "")));
+  }, [filasPre, columnFilters]);
 
   const filasControl = useMemo(() => filasBase.map(({ r, d }) => ({ id: r.id, cliente: String(d.Cliente || ""), obra: String(d.Destino || ""), importe: Number(d.Total) || 0, liquidado: r.liquidado })), [filasBase]);
   const filas = useMemo(() => { const ok = idsFiltrados(filasControl, estadoLiq as EstadoLiquidacion, alerta as AlertaRemito); return filasBase.filter((x) => ok.has(x.r.id)); }, [filasBase, filasControl, estadoLiq, alerta]);
@@ -254,7 +263,7 @@ export function CanteraRemitosPanel() {
   const hastaOpts = f.hasta && !f.obra_destino_id ? [...obraOpts, { value: f.hasta, label: f.hasta }] : obraOpts;
   const transporteOpts = Array.from(new Set([...TIPO_TRANSPORTE_OPTIONS, ...remitos.map((r) => r.transporte_tercero).filter(Boolean), f.tipo_transporte].filter(Boolean))).map((t) => ({ value: t, label: t }));
   const choferOpts = (personal || []).filter((p: any) => p.rol === "chofer" || p.id === f.chofer_id).map((p: any) => ({ value: p.id, label: `${p.apellido || ""} ${p.nombre || ""}`.trim() }));
-  const hayFiltros = search || desde || hasta || clienteF || obraF || materialF || transpF;
+  const hayFiltros = search || desde || hasta || colRaw;
 
   return (
     <>
@@ -266,11 +275,7 @@ export function CanteraRemitosPanel() {
           </div>
           <div className="space-y-1"><Label className="text-xs">Desde</Label><Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} className="h-9 w-40" /></div>
           <div className="space-y-1"><Label className="text-xs">Hasta</Label><Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} className="h-9 w-40" /></div>
-          <div className="w-52"><Pick label="Cliente" value={clienteF} onChange={setClienteF} options={clienteOpts} /></div>
-          <div className="w-52"><Pick label="Obra" value={obraF} onChange={setObraF} options={obraOpts} /></div>
-          <div className="w-52"><Pick label="Material" value={materialF} onChange={setMaterialF} options={matOpts} /></div>
-          <div className="w-48"><Pick label="Transporte" value={transpF} onChange={setTranspF} options={TRANSPORTES_CANTERA} /></div>
-          {hayFiltros && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setClienteF(""); setObraF(""); setMaterialF(""); setTranspF(""); }}>Limpiar filtros</Button>}
+          {hayFiltros && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSearch(""); setDesde(""); setHasta(""); setColRaw(""); }}>Limpiar filtros</Button>}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="card-industrial p-4 flex items-center justify-between"><div><p className="text-2xl font-bold text-foreground">{filas.length}</p><p className="text-sm text-muted-foreground">Total Remitos</p></div><Receipt className="w-8 h-8 text-primary" /></div>
@@ -291,7 +296,7 @@ export function CanteraRemitosPanel() {
           ) : !filas.length ? (
             <p className="p-10 text-center text-muted-foreground">No hay remitos de cantera cargados.</p>
           ) : (
-            <CanteraRemitosGrid filas={filas as CanteraGridRow[]} onEdit={openEdit} onDelete={setDeleteId} />
+            <CanteraRemitosGrid filas={filas as CanteraGridRow[]} onEdit={openEdit} onDelete={setDeleteId} filters={{ columnFilters, getUniqueValues, toggleColumnFilter, clearColumnFilter, setColumnFilters }} />
           )}
         </div>
       </div>
