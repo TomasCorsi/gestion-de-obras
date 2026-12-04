@@ -12,7 +12,7 @@
 Hoy en Remitos cantera hay remitos que no son de material:
 - Traslado: 8 remitos (09/03/2026 a 13/11/2026), todos con camión propio.
 - Traslado interno: 1 remito (27/02/2026), camión propio.
-- Movimiento interno: 2 remitos (junio 2026), camión propio — se mueven solo si lo confirmás.
+- Movimiento interno: 2 remitos (junio 2026), camión propio.
 
 Se mantienen en cantera: Tosca, Relleno, Suelo seleccionado, Tierra negra y Frezado.
 
