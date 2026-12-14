@@ -54,20 +54,16 @@ interface TipoResumen {
   precioTotal: number;
 }
 
-type TipoCliente = "cliente_destino" | "cliente_cantera" | "cliente_o_destino";
-
-const TIPO_LABELS: Record<TipoCliente, string> = {
-  cliente_o_destino: "Cliente / Cliente destino",
-  cliente_destino: "Cliente destino",
-  cliente_cantera: "Cliente cantera",
-};
+/** Un viaje pertenece a un cliente si figura como cliente, cliente destino o cliente cantera. */
+export function clientesDeViaje(r: { cliente?: string | null; cliente_destino?: string | null; cliente_cantera?: string | null }): string[] {
+  return [...new Set([r.cliente, r.cliente_destino, r.cliente_cantera].filter((c): c is string => !!c))];
+}
 
 export function LiquidacionClienteDialog({
   open,
   onOpenChange,
   remitos,
 }: LiquidacionClienteDialogProps) {
-  const [tipoCliente, setTipoCliente] = useState<TipoCliente>("cliente_o_destino");
   const [selectedClientes, setSelectedClientes] = useState<Set<string>>(new Set());
   const [searchCliente, setSearchCliente] = useState("");
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(new Set());
@@ -97,22 +93,12 @@ export function LiquidacionClienteDialog({
     [remitosBase, secciones, desde, hasta, incluirLiquidados]
   );
 
-  // Get unique clients based on tipoCliente
   const clientesUnicos = useMemo(() => {
     const set = new Set<string>();
-    remitos.forEach((r) => {
-      if (tipoCliente === "cliente_o_destino") {
-        if (r.cliente) set.add(r.cliente);
-        if (r.cliente_destino) set.add(r.cliente_destino);
-      } else if (tipoCliente === "cliente_destino") {
-        if (r.cliente_destino) set.add(r.cliente_destino);
-      } else if (tipoCliente === "cliente_cantera") {
-        if (r.cliente_cantera) set.add(r.cliente_cantera);
-      }
-    });
-    if (tipoCliente !== "cliente_cantera") otros.forEach((r) => set.add(r.cliente));
+    remitos.forEach((r) => clientesDeViaje(r).forEach((c) => set.add(c)));
+    otros.forEach((r) => set.add(r.cliente));
     return [...set].sort();
-  }, [remitos, tipoCliente, otros]);
+  }, [remitos, otros]);
 
   const filteredClientes = useMemo(() => {
     const q = searchCliente.trim().toLowerCase();
@@ -120,27 +106,14 @@ export function LiquidacionClienteDialog({
     return clientesUnicos.filter((c) => c.toLowerCase().includes(q));
   }, [clientesUnicos, searchCliente]);
 
-  // Get remitos for selected clients based on tipoCliente
   const remitosCliente = useMemo(() => {
     if (selectedClientes.size === 0) return [];
-    return remitos.filter((r) => {
-      if (tipoCliente === "cliente_o_destino") {
-        return (
-          (r.cliente && selectedClientes.has(r.cliente)) ||
-          (r.cliente_destino && selectedClientes.has(r.cliente_destino))
-        );
-      }
-      if (tipoCliente === "cliente_destino")
-        return !!r.cliente_destino && selectedClientes.has(r.cliente_destino);
-      if (tipoCliente === "cliente_cantera")
-        return !!r.cliente_cantera && selectedClientes.has(r.cliente_cantera);
-      return false;
-    });
-  }, [remitos, selectedClientes, tipoCliente]);
+    return remitos.filter((r) => clientesDeViaje(r).some((c) => selectedClientes.has(c)));
+  }, [remitos, selectedClientes]);
 
   const otrosCliente: RenglonRemito[] = useMemo(
-    () => (tipoCliente === "cliente_cantera" ? [] : otros.filter((r) => selectedClientes.has(r.cliente))),
-    [otros, selectedClientes, tipoCliente]
+    () => otros.filter((r) => selectedClientes.has(r.cliente)),
+    [otros, selectedClientes]
   );
   const agregarOtros = (map: Record<string, TipoResumen>, rows: RenglonRemito[]) => {
     rows.forEach((r) => {
@@ -169,13 +142,6 @@ export function LiquidacionClienteDialog({
     }
   }, [tiposUnicos, typesInitialized]);
 
-  const handleTipoClienteChange = (value: TipoCliente) => {
-    setTipoCliente(value);
-    setSelectedClientes(new Set());
-    setSearchCliente("");
-    setTypesInitialized(false);
-    setSelectedTypes(new Set());
-  };
 
   const toggleCliente = (cliente: string) => {
     setSelectedClientes((prev) => {
@@ -304,14 +270,7 @@ export function LiquidacionClienteDialog({
     // ---------- Sheet 1: Liquidación ----------
     const clientesOrdenados = [...selectedClientes].sort((a, b) => a.localeCompare(b));
 
-    const matchCliente = (r: RemitoWithRelations, cliente: string) => {
-      if (tipoCliente === "cliente_o_destino") {
-        return r.cliente === cliente || r.cliente_destino === cliente;
-      }
-      if (tipoCliente === "cliente_destino") return r.cliente_destino === cliente;
-      if (tipoCliente === "cliente_cantera") return r.cliente_cantera === cliente;
-      return false;
-    };
+    const matchCliente = (r: RemitoWithRelations, cliente: string) => clientesDeViaje(r).includes(cliente);
 
     type FormaPagoTotales = {
       efectivo: number;
@@ -685,12 +644,7 @@ export function LiquidacionClienteDialog({
     }
 
     // ---------- Download ----------
-    const prefijo =
-      tipoCliente === "cliente_cantera"
-        ? "Liquidacion_Cantera"
-        : tipoCliente === "cliente_destino"
-        ? "Liquidacion_Destino"
-        : "Liquidacion";
+    const prefijo = "Liquidacion";
     const clientesArr = [...selectedClientes];
     const sufijo =
       clientesArr.length === 1
@@ -785,30 +739,12 @@ export function LiquidacionClienteDialog({
               Incluir remitos ya liquidados
             </label>
             {excluidosLiquidados > 0 && <p className="text-xs text-muted-foreground mt-1">{excluidosLiquidados} remitos del período ya están liquidados y no se incluyen.</p>}
-            {tipoCliente === "cliente_cantera" && <p className="text-xs text-muted-foreground mt-1">Materiales y máquinas no tienen cliente cantera; solo se liquidan viajes.</p>}
           </div>
-          {/* Tipo de cliente selector */}
-          <div>
-            <label className="text-sm font-medium text-foreground mb-1 block">
-              Liquidar por
-            </label>
-            <Select value={tipoCliente} onValueChange={(v) => handleTipoClienteChange(v as TipoCliente)}>
-              <SelectTrigger className="bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cliente_o_destino">{TIPO_LABELS.cliente_o_destino}</SelectItem>
-                <SelectItem value="cliente_destino">{TIPO_LABELS.cliente_destino}</SelectItem>
-                <SelectItem value="cliente_cantera">{TIPO_LABELS.cliente_cantera}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
           {/* Clientes multi-select with search */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-sm font-medium text-foreground">
-                {TIPO_LABELS[tipoCliente]}{" "}
+                Cliente{" "}
                 {selectedClientes.size > 0 && (
                   <span className="text-muted-foreground font-normal">
                     ({selectedClientes.size} seleccionados)
