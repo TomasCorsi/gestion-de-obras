@@ -573,7 +573,7 @@ export function VacacionesTab() {
                       </p>
                     </div>
                   </div>
-                  {saldoFormulario.antiguedad !== null && saldoFormulario.antiguedad < 1 && (
+                  {saldoFormulario.esProporcional && (
                     <p className="text-xs text-muted-foreground text-center">
                       Cálculo proporcional: {saldoFormulario.diasHabiles} días hábiles ÷ 20.
                     </p>

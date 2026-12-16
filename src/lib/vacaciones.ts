@@ -9,6 +9,7 @@ export interface VacacionParaSaldo {
 export interface SaldoVacaciones {
   antiguedad: number | null;
   diasHabiles: number | null;
+  esProporcional: boolean;
   diasCorrespondientes: number | null;
   diasUsados: number;
   diasRestantes: number | null;
@@ -76,6 +77,18 @@ export function calcularDiasBase(antiguedad: number): number {
   return 35;
 }
 
+function cumpleSeisMesesAlCierre(fechaIngreso: string, anio: number): boolean {
+  const ingreso = fechaLocal(fechaIngreso);
+  if (!ingreso) return false;
+
+  const seisMesesDesdeIngreso = new Date(
+    ingreso.getFullYear(),
+    ingreso.getMonth() + 6,
+    ingreso.getDate(),
+  );
+  return seisMesesDesdeIngreso <= new Date(anio, 11, 31);
+}
+
 export function calcularDiasCorrespondientes(
   fechaIngreso: string | null,
   anio: number,
@@ -86,7 +99,9 @@ export function calcularDiasCorrespondientes(
 
   const diasHabiles = contarDiasHabilesVacaciones(fechaIngreso, anio, feriados);
   if (diasHabiles === 0) return 0;
-  if (antiguedad < 1) return Math.floor((diasHabiles ?? 0) / 20);
+  if (antiguedad < 1 && !cumpleSeisMesesAlCierre(fechaIngreso, anio)) {
+    return Math.floor((diasHabiles ?? 0) / 20);
+  }
   return calcularDiasBase(antiguedad);
 }
 
@@ -130,6 +145,10 @@ export function calcularSaldoVacaciones({
   return {
     antiguedad,
     diasHabiles,
+    esProporcional:
+      antiguedad !== null &&
+      antiguedad < 1 &&
+      !cumpleSeisMesesAlCierre(fechaIngreso ?? "", anio),
     diasCorrespondientes,
     diasUsados,
     diasRestantes:

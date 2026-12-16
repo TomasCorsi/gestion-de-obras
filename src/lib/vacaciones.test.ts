@@ -47,6 +47,21 @@ describe("vacaciones proporcionales para menos de un año", () => {
   });
 });
 
+describe("asignación completa desde los seis meses", () => {
+  it("otorga 14 días a Lucas Bazán, ingresado el 02/03/2026", () => {
+    expect(calcularDiasCorrespondientes("2026-03-02", 2026)).toBe(14);
+  });
+
+  it("distingue seis meses cumplidos de menos de seis meses al cierre", () => {
+    expect(calcularDiasCorrespondientes("2026-06-30", 2026)).toBe(14);
+    expect(calcularDiasCorrespondientes("2026-07-01", 2026)).toBe(7);
+  });
+
+  it("no supera los 14 días para ingresos de comienzo de año", () => {
+    expect(calcularDiasCorrespondientes("2026-01-07", 2026)).toBe(14);
+  });
+});
+
 describe("vacaciones por antigüedad al 31 de diciembre", () => {
   it.each([
     ["2010-06-30", 2026, 16, 28],

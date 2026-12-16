@@ -44,6 +44,7 @@ interface SaldoEmpleado {
   fechaIngreso: string | null;
   antiguedad: number | null;
   diasHabiles: number | null;
+  esProporcional: boolean;
   diasBase: number | null;
   diasUsados: number;
   diasDisponibles: number | null;
@@ -93,6 +94,7 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
           fechaIngreso: p.fecha_ingreso,
           antiguedad: saldo.antiguedad,
           diasHabiles: saldo.diasHabiles,
+          esProporcional: saldo.esProporcional,
           diasBase: saldo.diasCorrespondientes,
           diasUsados: saldo.diasUsados,
           diasDisponibles: saldo.diasRestantes,
@@ -248,7 +250,7 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
       <div className="card-industrial p-4">
         <h4 className="font-medium text-foreground mb-2">Días según antigüedad al 31/12/{anioSeleccionado}</h4>
         <p className="text-sm text-muted-foreground mb-3">
-          Con menos de un año: 1 día cada 20 días hábiles, contando de lunes a sábado y excluyendo feriados.
+          Con seis meses o más: escala completa. Con menos de seis meses: 1 día cada 20 días hábiles, contando de lunes a sábado y excluyendo feriados.
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
           <div className="flex items-center gap-2">
@@ -333,7 +335,7 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
                     </TableCell>
                     <TableCell className="text-center">
                       <span className="font-medium text-foreground">{saldo.diasBase ?? "—"}</span>
-                      {saldo.antiguedad !== null && saldo.antiguedad < 1 && saldo.diasHabiles !== null && (
+                      {saldo.esProporcional && saldo.diasHabiles !== null && (
                         <p className="text-xs text-muted-foreground mt-1">{saldo.diasHabiles} días hábiles</p>
                       )}
                     </TableCell>
