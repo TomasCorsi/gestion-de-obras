@@ -33,7 +33,8 @@ Al cargar o editar vacaciones se podrá elegir el año al que pertenecen. Para e
 ## Datos existentes
 
 - Agregar a `vacaciones` el campo `anio_correspondiente`, obligatorio para registros con motivo «Vacaciones».
-- Completar los 72 registros actuales con el año de su fecha de inicio: 21 de 2025 y 51 de 2026. No cambiar fechas, días, empleados, estado de pago ni observaciones.
+- Completar los 72 registros actuales sin cambiar fechas, días, empleados, estado de pago ni observaciones: asignar 2025 a las 58 vacaciones ya pagadas —incluidas las 37 cuyo goce comenzó en 2026— y 2026 a las 14 no pagadas, según su fecha de inicio.
+- Aplicar esa asignación por pago únicamente a los registros históricos. Marcar una vacación como pagada en el futuro no cambiará automáticamente su año.
 - Mantener las reglas de acceso actuales: cada empleado ve sus propias vacaciones y administradores/capataces conservan la gestión completa.
 - Los cuatro empleados activos sin fecha de ingreso quedarán señalados para revisión; no se inventará una fecha ni un saldo.
 
@@ -49,4 +50,4 @@ Al cargar o editar vacaciones se podrá elegir el año al que pertenecen. Para e
 - Pruebas para 19, 20, 21, 39 y 40 días hábiles; sábados incluidos; domingos y feriados excluidos; ingreso a mitad de año; cambio de escala por antigüedad y fecha de ingreso faltante.
 - Pruebas de saldo por año, exclusión de otros motivos y edición sin doble descuento.
 - Comprobar en pantalla el resumen al seleccionar empleado y año, el saldo proyectado y el selector de año, sin modificar vacaciones reales.
-- Confirmar que los registros históricos conservan sus datos y quedan asignados al año previsto.
+- Confirmar que las 58 vacaciones históricas pagadas quedan asignadas a 2025, las 14 no pagadas a 2026 y todas conservan sus datos originales.
