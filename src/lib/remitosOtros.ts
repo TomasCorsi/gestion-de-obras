@@ -20,9 +20,9 @@ async function all(table: string, select: string, order = "id"): Promise<Row[]> 
 
 const MOV: Record<string, string> = { ingreso_proveedor: "Ingreso de proveedor", traslado_obra: "Traslado entre obras", salida: "Salida / Otro" };
 
-/** Trae remitos de materiales y de máquinas normalizados como renglones. */
-export async function fetchRenglonesOtros(): Promise<RenglonRemito[]> {
-  const [obras, clientes, maqs, provs, cat, mats, matItems, maqRem, cant] = await Promise.all([
+/** Trae remitos de materiales, máquinas y cantera normalizados como renglones. */
+export async function fetchRenglonesOtros(opciones: { detalleCantera?: boolean } = {}): Promise<RenglonRemito[]> {
+  const [obras, clientes, maqs, provs, cat, mats, matItems, maqRem, cant, personal] = await Promise.all([
     all("obras", "id,nombre,numero,cliente_id"),
     all("clientes", "id,nombre"),
     all("maquinarias", "id,codigo,nombre,patente"),
@@ -32,9 +32,12 @@ export async function fetchRenglonesOtros(): Promise<RenglonRemito[]> {
     all("remito_material_items", "*"),
     all("remitos_maquinas", "*, remito_maquina_items(*)"),
     all("remitos_cantera", "*"),
+    opciones.detalleCantera ? all("personal_selector", "id,nombre,apellido") : Promise.resolve([]),
   ]);
   const by = (rs: Row[]) => Object.fromEntries(rs.map((r) => [r.id, r]));
-  const O = by(obras), C = by(clientes), M = by(maqs), P = by(provs), CAT = by(cat);
+  const O = by(obras), C = by(clientes), M = by(maqs), P = by(provs), CAT = by(cat), PER = by(personal);
+  const origen = (Object.values(O) as Row[]).find((o) => o.nombre === "Cantera San Vicente");
+  const origenCantera = origen?.numero ? `${origen.numero} - ${origen.nombre}` : "Cantera San Vicente";
   const obraLbl = (id?: string) => (id && O[id] ? O[id].nombre : "");
   const out: RenglonRemito[] = [];
 
@@ -72,14 +75,34 @@ export async function fetchRenglonesOtros(): Promise<RenglonRemito[]> {
   for (const r of cant) {
     const obra = O[r.obra_destino_id];
     const imp = importesCantera(r);
-    const camion = M[r.camion_id] ? [M[r.camion_id].codigo, M[r.camion_id].nombre].filter(Boolean).join(" - ") : undefined;
+    const maquina = M[r.camion_id];
+    const camion = maquina ? [maquina.codigo, maquina.nombre].filter(Boolean).join(" - ") : undefined;
+    const chofer = PER[r.chofer_id];
+    const destino = obraLbl(r.obra_destino_id) || r.hasta || "";
     out.push({
       seccion: "Cantera", remitoId: r.id, liquidado: !!r.liquidado, fecha: r.fecha, numero: r.numero_remito || "",
       cliente: (r.cliente_id && C[r.cliente_id]?.nombre) || (obra?.cliente_id && C[obra.cliente_id]?.nombre) || "",
-      obra: obraLbl(r.obra_destino_id) || r.hasta || "", detalle: CAT[r.material_id]?.nombre || "",
+      obra: destino, detalle: CAT[r.material_id]?.nombre || "",
       cantidad: Number(r.cantidad) || 0, unidad: "M3", precioUnitario: (Number(r.precio_material) || 0) + (Number(r.precio_flete) || 0), importe: imp.total,
       viajes: r.cantidad_viajes || undefined,
-      extra: { "Precio material": Number(r.precio_material) || 0, "Precio flete": Number(r.precio_flete) || 0, "Importe material": imp.material, "Importe flete": imp.flete, "Sector de obra": r.sector_obra || "", Transporte: nombreTransporteCantera(r, camion), Observaciones: r.observaciones || "" },
+      extra: {
+        "Precio material": Number(r.precio_material) || 0,
+        "Precio flete": Number(r.precio_flete) || 0,
+        "Importe material": imp.material,
+        "Importe flete": imp.flete,
+        "Sector de obra": r.sector_obra || "",
+        Transporte: nombreTransporteCantera(r, camion),
+        Observaciones: r.observaciones || "",
+        ...(opciones.detalleCantera ? {
+          Desde: origenCantera,
+          Hasta: destino,
+          "Vehículo / Patente": r.transporte === "propio"
+            ? [camion, maquina?.patente].filter(Boolean).join(" · ")
+            : r.patente_tercero || "",
+          Chofer: chofer ? `${chofer.apellido || ""} ${chofer.nombre || ""}`.trim() : "",
+          "Forma de pago": r.forma_pago || "",
+        } : {}),
+      },
     });
   }
   return out;

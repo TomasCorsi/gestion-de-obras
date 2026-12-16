@@ -38,6 +38,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
 import { enRango, type RenglonRemito, type SeccionRemito } from "@/lib/remitosResumen";
 import { Label } from "@/components/ui/label";
+import {
+  COLUMNAS_DETALLE_CANTERA,
+  filaDetalleCantera,
+  filaTotalDetalleCantera,
+} from "@/lib/liquidacionCanteraExcel";
 
 interface LiquidacionClienteDialogProps {
   open: boolean;
@@ -74,7 +79,7 @@ export function LiquidacionClienteDialog({
   const [secciones, setSecciones] = useState<Set<SeccionRemito>>(new Set(["Viajes", "Materiales", "Máquinas", "Cantera"]));
   const { data: otrosAll = [], isLoading: cargandoOtros } = useQuery({
     queryKey: ["liquidacion_remitos_otros"],
-    queryFn: fetchRenglonesOtros,
+    queryFn: () => fetchRenglonesOtros({ detalleCantera: true }),
     enabled: open,
     staleTime: 60_000,
   });
@@ -627,19 +632,44 @@ export function LiquidacionClienteDialog({
     for (const sec of ["Materiales", "Máquinas", "Cantera"] as const) {
       const rows = otrosCliente.filter((r) => r.seccion === sec).sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
       if (!rows.length) continue;
+      const esCantera = sec === "Cantera";
       const wsO = wb.addWorksheet(`Detalle ${sec}`, { views: [{ state: "frozen", ySplit: 1 }] });
-      const hs = ["Fecha", "N° Remito", "Cliente", "Obra", sec === "Máquinas" ? "Máquina" : "Material", "Cantidad", "Unidad", "Precio Unitario", "Importe"];
-      wsO.columns = hs.map((h) => ({ width: ["Cliente", "Obra", "Material", "Máquina"].includes(h) ? 30 : 15 }));
+      const hs: string[] = esCantera
+        ? [...COLUMNAS_DETALLE_CANTERA]
+        : ["Fecha", "N° Remito", "Cliente", "Obra", sec === "Máquinas" ? "Máquina" : "Material", "Cantidad", "Unidad", "Precio Unitario", "Importe"];
+      const columnasAnchas = esCantera
+        ? ["Cliente", "Desde", "Hasta / Obra", "Sector de obra", "Material", "Transporte", "Vehículo / Patente", "Chofer", "Forma de pago", "Observaciones"]
+        : ["Cliente", "Obra", "Material", "Máquina"];
+      wsO.columns = hs.map((h) => ({ width: columnasAnchas.includes(h) ? 30 : esCantera ? 18 : 15 }));
       applyHeaderStyle(wsO.addRow(hs));
-      rows.forEach((r) => {
-        const row = wsO.addRow([fmtFecha(r.fecha), r.numero, r.cliente, r.obra, r.detalle, r.cantidad, r.unidad, r.precioUnitario, r.importe]);
-        row.eachCell((c) => { c.border = thinBorder; });
-        row.getCell(8).numFmt = '"$"#,##0.00';
-        row.getCell(9).numFmt = '"$"#,##0.00';
+      rows.forEach((r, idx) => {
+        const row = wsO.addRow(esCantera
+          ? filaDetalleCantera(r, fmtFecha(r.fecha))
+          : [fmtFecha(r.fecha), r.numero, r.cliente, r.obra, r.detalle, r.cantidad, r.unidad, r.precioUnitario, r.importe]);
+        row.eachCell((c) => {
+          c.border = thinBorder;
+          if (esCantera && idx % 2 === 1) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR_GRAY_LIGHT } };
+        });
+        if (esCantera) {
+          row.getCell(8).numFmt = "#,##0";
+          row.getCell(9).numFmt = "#,##0.00";
+          for (let col = 10; col <= 15; col++) row.getCell(col).numFmt = moneyFmt;
+        } else {
+          row.getCell(8).numFmt = '"$"#,##0.00';
+          row.getCell(9).numFmt = '"$"#,##0.00';
+        }
       });
-      const tot = wsO.addRow(["TOTAL", "", "", "", "", "", "", "", rows.reduce((s, r) => s + r.importe, 0)]);
+      const tot = wsO.addRow(esCantera
+        ? filaTotalDetalleCantera(rows)
+        : ["TOTAL", "", "", "", "", "", "", "", rows.reduce((s, r) => s + r.importe, 0)]);
       applyTotalStyle(tot);
-      tot.getCell(9).numFmt = '"$"#,##0.00';
+      if (esCantera) {
+        tot.getCell(8).numFmt = "#,##0";
+        tot.getCell(9).numFmt = "#,##0.00";
+        for (let col = 13; col <= 15; col++) tot.getCell(col).numFmt = moneyFmt;
+      } else {
+        tot.getCell(9).numFmt = '"$"#,##0.00';
+      }
       wsO.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hs.length } };
     }
 
