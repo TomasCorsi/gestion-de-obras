@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { costoOrdenNeto } from "./costos";
-import { calcularDiasBase } from "@/hooks/useVacaciones";
+import { calcularDiasBase } from "./vacaciones";
 
 describe("costo de órdenes de compra", () => {
   it("usa el subtotal sin IVA", () => {

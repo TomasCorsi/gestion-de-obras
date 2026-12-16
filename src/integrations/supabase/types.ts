@@ -5567,6 +5567,7 @@ export type Database = {
       }
       vacaciones: {
         Row: {
+          anio_correspondiente: number | null
           aprobado_por: string | null
           created_at: string
           dias_totales: number
@@ -5582,6 +5583,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anio_correspondiente?: number | null
           aprobado_por?: string | null
           created_at?: string
           dias_totales: number
@@ -5596,6 +5598,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          anio_correspondiente?: number | null
           aprobado_por?: string | null
           created_at?: string
           dias_totales?: number

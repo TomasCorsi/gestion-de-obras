@@ -358,6 +358,13 @@
       "when": 1796413296625,
       "tag": "0050_lock_backup_precios_cantera",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797429107562,
+      "tag": "0051_agregar_anio_correspondiente_vacaciones",
+      "breakpoints": true
     }
   ]
 }

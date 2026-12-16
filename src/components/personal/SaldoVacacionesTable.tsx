@@ -19,12 +19,17 @@ import {
 } from "@/components/ui/tooltip";
 import { Search, User, AlertTriangle, CheckCircle, Users, UserCheck, UserX } from "lucide-react";
 import {
-  VacacionDB,
-  calcularAntiguedad,
-  calcularDiasBase,
-  calcularDiasUsados,
-} from "@/hooks/useVacaciones";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { VacacionDB } from "@/hooks/useVacaciones";
 import { PersonalDB } from "@/hooks/usePersonal";
+import { useFeriados } from "@/hooks/useRrhh";
+import { useUrlState } from "@/hooks/useUrlState";
+import { calcularSaldoVacaciones } from "@/lib/vacaciones";
 import { cn } from "@/lib/utils";
 
 interface SaldoVacacionesTableProps {
@@ -38,36 +43,62 @@ interface SaldoEmpleado {
   apellido: string;
   fechaIngreso: string | null;
   antiguedad: number | null;
-  diasBase: number;
+  diasHabiles: number | null;
+  diasBase: number | null;
   diasUsados: number;
-  diasDisponibles: number;
+  diasDisponibles: number | null;
 }
+
+const anioActual = new Date().getFullYear();
 
 export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [showSinVacaciones, setShowSinVacaciones] = useState(false);
+  const [anioSeleccionado, setAnioSeleccionado] = useUrlState<number>({
+    key: "vac_anio",
+    defaultValue: anioActual,
+    serialize: String,
+    deserialize: (valor) => {
+      const numero = Number(valor);
+      return Number.isInteger(numero) ? numero : anioActual;
+    },
+  });
+  const { data: feriados = [] } = useFeriados();
+
+  const aniosDisponibles = useMemo(() => {
+    const anios = new Set<number>([anioActual, anioSeleccionado]);
+    vacaciones.forEach((vacacion) => {
+      if (vacacion.anio_correspondiente) anios.add(vacacion.anio_correspondiente);
+    });
+    return [...anios].sort((a, b) => b - a);
+  }, [vacaciones, anioSeleccionado]);
 
   const saldos = useMemo((): SaldoEmpleado[] => {
+    const fechasFeriados = feriados.map((feriado) => feriado.fecha);
     return personal
       .filter(p => p.activo)
       .map(p => {
-        const antiguedad = calcularAntiguedad(p.fecha_ingreso);
-        const diasBase = calcularDiasBase(antiguedad);
-        const diasUsados = calcularDiasUsados(vacaciones, p.id);
-        const diasDisponibles = Math.max(0, diasBase - diasUsados);
+        const saldo = calcularSaldoVacaciones({
+          vacaciones,
+          personalId: p.id,
+          anio: anioSeleccionado,
+          fechaIngreso: p.fecha_ingreso,
+          feriados: fechasFeriados,
+        });
 
         return {
           id: p.id,
           nombre: p.nombre || "",
           apellido: p.apellido || "",
           fechaIngreso: p.fecha_ingreso,
-          antiguedad,
-          diasBase,
-          diasUsados,
-          diasDisponibles,
+          antiguedad: saldo.antiguedad,
+          diasHabiles: saldo.diasHabiles,
+          diasBase: saldo.diasCorrespondientes,
+          diasUsados: saldo.diasUsados,
+          diasDisponibles: saldo.diasRestantes,
         };
       });
-  }, [personal, vacaciones]);
+  }, [personal, vacaciones, anioSeleccionado, feriados]);
 
   // Estadísticas
   const stats = useMemo(() => {
@@ -105,7 +136,7 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
 
   const formatAntiguedad = (antiguedad: number | null): string => {
     if (antiguedad === null) return "N/A";
-    if (antiguedad === 0) return "< 1 año";
+    if (antiguedad < 1) return "< 1 año";
     if (antiguedad === 1) return "1 año";
     return `${antiguedad} años`;
   };
@@ -118,11 +149,20 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
         tooltip: "Sin fecha de ingreso registrada",
       };
     }
-    if (saldo.diasDisponibles === 0) {
+    if (saldo.diasDisponibles === null) {
+      return {
+        icon: <AlertTriangle className="w-4 h-4" />,
+        color: "text-orange-400",
+        tooltip: "Revisar la fecha de ingreso",
+      };
+    }
+    if (saldo.diasDisponibles <= 0) {
       return {
         icon: <AlertTriangle className="w-4 h-4" />,
         color: "text-red-400",
-        tooltip: "Sin días disponibles",
+        tooltip: saldo.diasDisponibles < 0
+          ? `Excedido por ${Math.abs(saldo.diasDisponibles)} días`
+          : "Sin días disponibles",
       };
     }
     return {
@@ -167,7 +207,23 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
 
       {/* Buscador y filtros */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-        <div className="relative max-w-sm flex-1">
+        <div className="space-y-1">
+          <Label htmlFor="anio-saldo">Año de vacaciones</Label>
+          <Select
+            value={String(anioSeleccionado)}
+            onValueChange={(valor) => setAnioSeleccionado(Number(valor))}
+          >
+            <SelectTrigger id="anio-saldo" className="w-40 bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {aniosDisponibles.map((anio) => (
+                <SelectItem key={anio} value={String(anio)}>{anio}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="relative max-w-sm flex-1 sm:pt-5">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             placeholder="Buscar empleado..."
@@ -190,7 +246,10 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
 
       {/* Info de reglas */}
       <div className="card-industrial p-4">
-        <h4 className="font-medium text-foreground mb-2">Días de vacaciones por antigüedad</h4>
+        <h4 className="font-medium text-foreground mb-2">Días según antigüedad al 31/12/{anioSeleccionado}</h4>
+        <p className="text-sm text-muted-foreground mb-3">
+          Con menos de un año: 1 día cada 20 días hábiles, contando de lunes a sábado y excluyendo feriados.
+        </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="bg-muted">0-5 años</Badge>
@@ -219,9 +278,9 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
               <TableHead className="text-muted-foreground font-medium">Estado</TableHead>
               <TableHead className="text-muted-foreground font-medium">Empleado</TableHead>
               <TableHead className="text-muted-foreground font-medium">Antigüedad</TableHead>
-              <TableHead className="text-muted-foreground font-medium text-center">Días Base</TableHead>
+              <TableHead className="text-muted-foreground font-medium text-center">Corresponden</TableHead>
               <TableHead className="text-muted-foreground font-medium text-center">Usados</TableHead>
-              <TableHead className="text-muted-foreground font-medium text-center">Disponibles</TableHead>
+              <TableHead className="text-muted-foreground font-medium text-center">Restantes</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -273,7 +332,10 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
                       </span>
                     </TableCell>
                     <TableCell className="text-center">
-                      <span className="font-medium text-foreground">{saldo.diasBase}</span>
+                      <span className="font-medium text-foreground">{saldo.diasBase ?? "—"}</span>
+                      {saldo.antiguedad !== null && saldo.antiguedad < 1 && saldo.diasHabiles !== null && (
+                        <p className="text-xs text-muted-foreground mt-1">{saldo.diasHabiles} días hábiles</p>
+                      )}
                     </TableCell>
                     <TableCell className="text-center">
                       <Badge
@@ -291,12 +353,12 @@ export function SaldoVacacionesTable({ vacaciones, personal }: SaldoVacacionesTa
                       <Badge
                         variant="outline"
                         className={cn(
-                          saldo.diasDisponibles > 0
+                          saldo.diasDisponibles !== null && saldo.diasDisponibles > 0
                             ? "bg-green-500/20 text-green-400 border-green-500/30"
                             : "bg-red-500/20 text-red-400 border-red-500/30"
                         )}
                       >
-                        {saldo.diasDisponibles}
+                        {saldo.diasDisponibles ?? "—"}
                       </Badge>
                     </TableCell>
                   </TableRow>

@@ -81,6 +81,7 @@ export function ExportVacacionesDialog({
     const data = vacacionesSeleccionadas.map((v) => ({
       Legajo: v.personal?.legajo || "",
       Empleado: `${v.personal?.apellido || ""}, ${v.personal?.nombre || ""}`.trim(),
+      "Año de vacaciones": v.anio_correspondiente ?? "",
       Dias: v.dias_totales,
       Desde: formatDate(v.fecha_inicio),
       Hasta: formatDate(v.fecha_fin),
@@ -94,6 +95,7 @@ export function ExportVacacionesDialog({
     ws["!cols"] = [
       { wch: 10 }, // Legajo
       { wch: 35 }, // Empleado
+      { wch: 20 }, // Año de vacaciones
       { wch: 8 },  // Dias
       { wch: 12 }, // Desde
       { wch: 12 }, // Hasta
@@ -133,6 +135,7 @@ export function ExportVacacionesDialog({
                 <TableHead className="w-10"></TableHead>
                 <TableHead className="text-muted-foreground">Legajo</TableHead>
                 <TableHead className="text-muted-foreground">Empleado</TableHead>
+                <TableHead className="text-muted-foreground">Año</TableHead>
                 <TableHead className="text-muted-foreground">Días</TableHead>
                 <TableHead className="text-muted-foreground">Desde</TableHead>
                 <TableHead className="text-muted-foreground">Hasta</TableHead>
@@ -141,7 +144,7 @@ export function ExportVacacionesDialog({
             <TableBody>
               {noPagadas.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     No hay vacaciones sin pagar
                   </TableCell>
                 </TableRow>
@@ -164,6 +167,7 @@ export function ExportVacacionesDialog({
                     <TableCell>
                       {v.personal?.apellido || ""}, {v.personal?.nombre || ""}
                     </TableCell>
+                    <TableCell>{v.anio_correspondiente ?? "—"}</TableCell>
                     <TableCell>{v.dias_totales}</TableCell>
                     <TableCell>{formatDate(v.fecha_inicio)}</TableCell>
                     <TableCell>{formatDate(v.fecha_fin)}</TableCell>

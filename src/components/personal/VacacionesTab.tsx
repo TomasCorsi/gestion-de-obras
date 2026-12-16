@@ -46,10 +46,13 @@ import {
   Calculator,
   DollarSign,
   Download,
+  AlertTriangle,
 } from "lucide-react";
 import { ExportVacacionesDialog } from "./ExportVacacionesDialog";
 import { useVacaciones, VacacionDB, VacacionForm } from "@/hooks/useVacaciones";
 import { usePersonal } from "@/hooks/usePersonal";
+import { useFeriados } from "@/hooks/useRrhh";
+import { calcularSaldoVacaciones } from "@/lib/vacaciones";
 import { cn, formatDate } from "@/lib/utils";
 import { differenceInDays, parseISO } from "date-fns";
 import { CalendarioVacaciones } from "./CalendarioVacaciones";
@@ -65,6 +68,7 @@ const motivoConfig: Record<string, string> = {
 export function VacacionesTab() {
   const { vacaciones, loading, createVacacion, updateVacacion, deleteVacacion, togglePagada } = useVacaciones();
   const { personal } = usePersonal();
+  const { data: feriados = [] } = useFeriados();
   
   const [searchTerm, setSearchTerm] = useState("");
   const [pagoFilter, setPagoFilter] = useState<string>("todos");
@@ -81,6 +85,7 @@ export function VacacionesTab() {
     fecha_inicio: new Date().toISOString().split("T")[0],
     fecha_fin: new Date().toISOString().split("T")[0],
     dias_totales: 1,
+    anio_correspondiente: new Date().getFullYear(),
     motivo: "vacaciones",
     observaciones: "",
   });
@@ -96,6 +101,34 @@ export function VacacionesTab() {
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [personalActivo]);
+
+  const aniosDisponibles = useMemo(() => {
+    const actual = new Date().getFullYear();
+    const anios = new Set<number>();
+    for (let anio = actual - 10; anio <= actual + 5; anio += 1) anios.add(anio);
+    vacaciones.forEach((vacacion) => {
+      if (vacacion.anio_correspondiente) anios.add(vacacion.anio_correspondiente);
+    });
+    if (formData.anio_correspondiente) anios.add(formData.anio_correspondiente);
+    return [...anios].sort((a, b) => b - a);
+  }, [vacaciones, formData.anio_correspondiente]);
+
+  const saldoFormulario = useMemo(() => {
+    const empleado = personal.find((p) => p.id === formData.personal_id);
+    if (!empleado || !formData.anio_correspondiente) return null;
+    return calcularSaldoVacaciones({
+      vacaciones,
+      personalId: empleado.id,
+      anio: formData.anio_correspondiente,
+      fechaIngreso: empleado.fecha_ingreso,
+      feriados: feriados.map((feriado) => feriado.fecha),
+      excluirVacacionId: isEditing ? selectedVacacion?.id : undefined,
+    });
+  }, [personal, formData.personal_id, formData.anio_correspondiente, vacaciones, feriados, isEditing, selectedVacacion]);
+
+  const saldoProyectado = saldoFormulario === null || saldoFormulario.diasRestantes === null
+    ? null
+    : saldoFormulario.diasRestantes - formData.dias_totales;
 
   const filteredVacaciones = vacaciones.filter((v) => {
     const nombreEmpleado = `${v.personal?.nombre || ""} ${v.personal?.apellido || ""}`.toLowerCase();
@@ -136,6 +169,7 @@ export function VacacionesTab() {
       fecha_inicio: new Date().toISOString().split("T")[0],
       fecha_fin: new Date().toISOString().split("T")[0],
       dias_totales: 1,
+      anio_correspondiente: new Date().getFullYear(),
       motivo: "vacaciones",
       observaciones: "",
     });
@@ -150,6 +184,7 @@ export function VacacionesTab() {
       fecha_inicio: vacacion.fecha_inicio,
       fecha_fin: vacacion.fecha_fin,
       dias_totales: vacacion.dias_totales,
+      anio_correspondiente: vacacion.anio_correspondiente ?? Number(vacacion.fecha_inicio.slice(0, 4)),
       motivo: vacacion.motivo,
       observaciones: vacacion.observaciones || "",
     });
@@ -177,10 +212,15 @@ export function VacacionesTab() {
     e.preventDefault();
     setIsSubmitting(true);
 
+    const payload: VacacionForm = {
+      ...formData,
+      anio_correspondiente: formData.motivo === "vacaciones" ? formData.anio_correspondiente : null,
+    };
+
     if (isEditing && selectedVacacion) {
-      await updateVacacion(selectedVacacion.id, formData);
+      await updateVacacion(selectedVacacion.id, payload);
     } else {
-      await createVacacion(formData);
+      await createVacacion(payload);
     }
 
     setIsSubmitting(false);
@@ -283,6 +323,7 @@ export function VacacionesTab() {
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
                   <TableHead className="text-muted-foreground font-medium">Empleado</TableHead>
+                  <TableHead className="text-muted-foreground font-medium">Año</TableHead>
                   <TableHead className="text-muted-foreground font-medium">Desde</TableHead>
                   <TableHead className="text-muted-foreground font-medium">Hasta</TableHead>
                   <TableHead className="text-muted-foreground font-medium">Días</TableHead>
@@ -295,7 +336,7 @@ export function VacacionesTab() {
               <TableBody>
                 {filteredVacaciones.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       {searchTerm || pagoFilter !== "todos" ? "No se encontraron vacaciones" : "No hay solicitudes de vacaciones"}
                     </TableCell>
                   </TableRow>
@@ -315,6 +356,9 @@ export function VacacionesTab() {
                             {vacacion.personal?.nombre || ""} {vacacion.personal?.apellido || ""}
                           </span>
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-muted-foreground">{vacacion.anio_correspondiente ?? "—"}</span>
                       </TableCell>
                       <TableCell>
                         <span className="flex items-center gap-1 text-muted-foreground">
@@ -424,6 +468,28 @@ export function VacacionesTab() {
             />
           </div>
 
+          {formData.motivo === "vacaciones" && (
+            <div className="space-y-2">
+              <Label htmlFor="anio_correspondiente">Año de vacaciones *</Label>
+              <Select
+                value={formData.anio_correspondiente ? String(formData.anio_correspondiente) : undefined}
+                onValueChange={(value) => setFormData({ ...formData, anio_correspondiente: Number(value) })}
+              >
+                <SelectTrigger id="anio_correspondiente" className="bg-muted border-border">
+                  <SelectValue placeholder="Seleccionar año" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover border-border">
+                  {aniosDisponibles.map((anio) => (
+                    <SelectItem key={anio} value={String(anio)}>{anio}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Es el año al que pertenecen, aunque se gocen en otra fecha.
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="fecha_inicio">Fecha Inicio *</Label>
@@ -458,7 +524,13 @@ export function VacacionesTab() {
               <Label htmlFor="motivo">Motivo *</Label>
               <Select
                 value={formData.motivo}
-                onValueChange={(value) => setFormData({ ...formData, motivo: value })}
+                onValueChange={(value) => setFormData({
+                  ...formData,
+                  motivo: value,
+                  anio_correspondiente: value === "vacaciones"
+                    ? formData.anio_correspondiente ?? Number(formData.fecha_inicio.slice(0, 4))
+                    : null,
+                })}
               >
                 <SelectTrigger className="bg-muted border-border">
                   <SelectValue placeholder="Seleccionar motivo" />
@@ -471,6 +543,51 @@ export function VacacionesTab() {
               </Select>
             </div>
           </div>
+
+          {formData.motivo === "vacaciones" && formData.personal_id && saldoFormulario && (
+            <div className="rounded-lg border border-border bg-muted/50 p-4 space-y-3">
+              {saldoFormulario.diasCorrespondientes === null ? (
+                <div className="flex items-start gap-2 text-sm text-orange-400">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>Completá la fecha de ingreso del empleado para calcular sus vacaciones.</span>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Corresponden</p>
+                      <p className="text-xl font-semibold text-foreground">{saldoFormulario.diasCorrespondientes}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Usados</p>
+                      <p className="text-xl font-semibold text-foreground">{saldoFormulario.diasUsados}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Restantes</p>
+                      <p className="text-xl font-semibold text-foreground">{saldoFormulario.diasRestantes}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Quedarían</p>
+                      <p className={cn("text-xl font-semibold", saldoProyectado !== null && saldoProyectado < 0 ? "text-destructive" : "text-green-400")}>
+                        {saldoProyectado}
+                      </p>
+                    </div>
+                  </div>
+                  {saldoFormulario.antiguedad !== null && saldoFormulario.antiguedad < 1 && (
+                    <p className="text-xs text-muted-foreground text-center">
+                      Cálculo proporcional: {saldoFormulario.diasHabiles} días hábiles ÷ 20.
+                    </p>
+                  )}
+                  {saldoProyectado !== null && saldoProyectado < 0 && (
+                    <div className="flex items-center justify-center gap-2 text-sm text-destructive">
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>Esta carga supera el saldo por {Math.abs(saldoProyectado)} días.</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="observaciones">Observaciones</Label>
@@ -490,7 +607,7 @@ export function VacacionesTab() {
             <Button 
               type="submit" 
               className="bg-primary hover:bg-primary/90" 
-              disabled={isSubmitting || !formData.personal_id}
+              disabled={isSubmitting || !formData.personal_id || (formData.motivo === "vacaciones" && !formData.anio_correspondiente)}
             >
               {isSubmitting ? "Guardando..." : isEditing ? "Guardar Cambios" : "Crear Solicitud"}
             </Button>
@@ -513,6 +630,7 @@ export function VacacionesTab() {
               />
             </DetailSection>
             <DetailSection title="Período">
+              <DetailRow label="Año de vacaciones" value={selectedVacacion.anio_correspondiente?.toString() || "—"} />
               <DetailRow label="Fecha Inicio" value={formatDate(selectedVacacion.fecha_inicio)} />
               <DetailRow label="Fecha Fin" value={formatDate(selectedVacacion.fecha_fin)} />
               <DetailRow label="Días Totales" value={selectedVacacion.dias_totales.toString()} />
