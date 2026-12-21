@@ -27,6 +27,7 @@ interface PersonalRecord {
 interface UserWithRole {
   user_id: string;
   nombre_completo: string;
+  email: string | null;
   telefono: string | null;
   created_at: string;
   role: AppRole;
@@ -76,19 +77,24 @@ export function UserManagement() {
   const fetchData = async () => {
     try {
       // Fetch profiles and roles
-      const [profilesRes, rolesRes, personalRes] = await Promise.all([
+      const [profilesRes, rolesRes, personalRes, emailsRes] = await Promise.all([
         supabase.from("profiles").select("user_id, nombre_completo, telefono, created_at"),
         supabase.from("user_roles").select("user_id, role"),
         supabase.from("personal").select("id, legajo, nombre, apellido, user_id"),
+        supabase.rpc("admin_get_user_emails"),
       ]);
 
       if (profilesRes.error) throw profilesRes.error;
       if (rolesRes.error) throw rolesRes.error;
       if (personalRes.error) throw personalRes.error;
+      if (emailsRes.error) throw emailsRes.error;
 
       const profiles = profilesRes.data || [];
       const roles = rolesRes.data || [];
       const personal = personalRes.data || [];
+      const emailByUserId = new Map(
+        (emailsRes.data || []).map((row) => [row.user_id, row.email])
+      );
 
       setPersonalRecords(personal);
 
@@ -99,6 +105,7 @@ export function UserManagement() {
         
         return {
           ...profile,
+          email: emailByUserId.get(profile.user_id) ?? null,
           role: (userRole?.role as AppRole) || "maquinista",
           personal: linkedPersonal || null,
         };
@@ -128,6 +135,7 @@ export function UserManagement() {
     return users.filter((u) => {
       const haystack = [
         u.nombre_completo,
+        u.email,
         u.telefono,
         u.personal?.legajo,
         u.personal?.nombre,
@@ -226,7 +234,7 @@ export function UserManagement() {
           <div className="relative mb-4 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar por nombre, teléfono, legajo o rol..."
+              placeholder="Buscar por nombre, email, teléfono, legajo o rol..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
@@ -237,6 +245,7 @@ export function UserManagement() {
               <TableHeader>
                 <TableRow className="border-border hover:bg-muted/50">
                   <TableHead className="text-muted-foreground">Usuario</TableHead>
+                  <TableHead className="text-muted-foreground">Email</TableHead>
                   <TableHead className="text-muted-foreground">Teléfono</TableHead>
                   <TableHead className="text-muted-foreground">Registro</TableHead>
                   <TableHead className="text-muted-foreground">Legajo</TableHead>
@@ -247,7 +256,7 @@ export function UserManagement() {
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                       {users.length === 0 ? "No hay usuarios registrados" : "No se encontraron usuarios"}
                     </TableCell>
                   </TableRow>
@@ -255,6 +264,9 @@ export function UserManagement() {
                   filteredUsers.map((user) => (
                     <TableRow key={user.user_id} className="border-border hover:bg-muted/50">
                       <TableCell className="font-medium">{user.nombre_completo}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {user.email || "-"}
+                      </TableCell>
                       <TableCell className="text-muted-foreground">
                         {user.telefono || "-"}
                       </TableCell>
