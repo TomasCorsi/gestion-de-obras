@@ -99,3 +99,13 @@ export function contarLiquidadosExcluidos(
   const nOtros = new Set(otros.filter((r) => !!r.liquidado && secciones.has(r.seccion) && dentro(r.fecha)).map((r) => r.remitoId)).size;
   return nViajes + nOtros;
 }
+
+/** Texto del botón único de la liquidación según lo que se eligió hacer (null si no hay nada para hacer). */
+export function textoAccionLiquidacion(exportar: boolean, liquidar: boolean, cantidad: number): string | null {
+  const marcar = `arcar ${cantidad} ${cantidad === 1 ? "remito" : "remitos"} como ${cantidad === 1 ? "liquidado" : "liquidados"}`;
+  const puedeLiquidar = liquidar && cantidad > 0;
+  if (exportar && puedeLiquidar) return `Exportar Excel y m${marcar}`;
+  if (exportar) return "Exportar Excel";
+  if (puedeLiquidar) return `M${marcar}`;
+  return null;
+}

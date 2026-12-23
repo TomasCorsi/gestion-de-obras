@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advertenciaGuardado, contarLiquidadosExcluidos, idsFiltrados, paraLiquidar, resumenControl } from "./remitosControl";
+import { advertenciaGuardado, contarLiquidadosExcluidos, idsFiltrados, paraLiquidar, resumenControl, textoAccionLiquidacion } from "./remitosControl";
 
 const rows = [
   { id: "a", cliente: "ACME", obra: "101 - Ruta", importe: 1000, liquidado: true },
@@ -57,5 +57,19 @@ describe("contarLiquidadosExcluidos", () => {
   it("respeta el rango de fechas y cuenta todo sin fechas", () => {
     expect(contarLiquidadosExcluidos(viajes, otros, new Set(["Viajes", "Materiales", "Cantera"]), "2026-12-16", "2026-12-31")).toBe(4);
     expect(contarLiquidadosExcluidos(viajes, otros, new Set(["Viajes", "Materiales", "Cantera"]))).toBe(6);
+  });
+});
+
+describe("textoAccionLiquidacion", () => {
+  it("describe exactamente lo que se va a hacer", () => {
+    expect(textoAccionLiquidacion(true, false, 222)).toBe("Exportar Excel");
+    expect(textoAccionLiquidacion(false, true, 222)).toBe("Marcar 222 remitos como liquidados");
+    expect(textoAccionLiquidacion(true, true, 222)).toBe("Exportar Excel y marcar 222 remitos como liquidados");
+    expect(textoAccionLiquidacion(false, false, 222)).toBeNull();
+  });
+  it("no ofrece liquidar si no hay remitos", () => {
+    expect(textoAccionLiquidacion(false, true, 0)).toBeNull();
+    expect(textoAccionLiquidacion(true, true, 0)).toBe("Exportar Excel");
+    expect(textoAccionLiquidacion(false, true, 1)).toBe("Marcar 1 remito como liquidado");
   });
 });

@@ -32,7 +32,7 @@ import { toast } from "sonner";
 import ExcelJS from "exceljs";
 import { useQuery } from "@tanstack/react-query";
 import { fetchRenglonesOtros } from "@/lib/remitosOtros";
-import { contarLiquidadosExcluidos, paraLiquidar } from "@/lib/remitosControl";
+import { contarLiquidadosExcluidos, paraLiquidar, textoAccionLiquidacion } from "@/lib/remitosControl";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,6 +85,8 @@ export function LiquidacionClienteDialog({
   });
   const [incluirLiquidados, setIncluirLiquidados] = useState(false);
   const [marcando, setMarcando] = useState(false);
+  const [quiereExcel, setQuiereExcel] = useState(true);
+  const [quiereLiquidar, setQuiereLiquidar] = useState(false);
   const { roles } = useAuth();
   const esAdmin = roles?.includes("admin");
   const qc = useQueryClient();
@@ -227,10 +229,10 @@ export function LiquidacionClienteDialog({
     [resumen]
   );
 
-  const exportarExcel = async () => {
+  const exportarExcel = async (): Promise<boolean> => {
     if (resumen.length === 0) {
       toast.error("No hay datos para exportar");
-      return;
+      return false;
     }
 
     const wb = new ExcelJS.Workbook();
@@ -693,6 +695,7 @@ export function LiquidacionClienteDialog({
     a.click();
     URL.revokeObjectURL(url);
     toast.success("Excel exportado");
+    return true;
   };
 
   const hasSelection = selectedClientes.size > 0;
@@ -707,14 +710,14 @@ export function LiquidacionClienteDialog({
   const yaLiquidadosEnSeleccion = viajesIncluidos.filter((r) => r.liquidado).length + new Set(otrosCliente.filter((r) => r.liquidado).map((r) => r.remitoId)).size;
   const excluidosLiquidados = incluirLiquidados ? 0 : contarLiquidadosExcluidos(remitosBase, otrosAll, secciones, desde, hasta);
   const sinPrecioSeleccion = viajesIncluidos.filter((r) => !((r.precio_total || 0) + totalItems(itemsMap[r.id]))).length + new Set(otrosCliente.filter((r) => !r.importe).map((r) => r.remitoId)).size;
-  const marcarLiquidados = async (valor: boolean) => {
+  const dmy = (f: string) => f.split("-").reverse().join("/");
+  const periodo = desde || hasta ? `${desde ? dmy(desde) : "inicio"} al ${hasta ? dmy(hasta) : "hoy"}` : "todas las fechas";
+  const marcarLiquidados = async (valor: boolean, confirmar = true) => {
     if (!totalAMarcar) return;
-    const dmy = (f: string) => f.split("-").reverse().join("/");
-    const periodo = desde || hasta ? `${desde ? dmy(desde) : "inicio"} al ${hasta ? dmy(hasta) : "hoy"}` : "todas las fechas";
     const msg = valor
       ? `Vas a marcar como LIQUIDADOS:\n\n• ${totalAMarcar} remitos\n• ${selectedClientes.size} ${selectedClientes.size === 1 ? "cliente" : "clientes"}\n• Período: ${periodo}\n• Importe: $${totales.precioTotal.toLocaleString("es-AR")}\n\nDejarán de aparecer en las próximas liquidaciones. ¿Confirmás?`
       : `¿Desmarcar ${totalAMarcar} remitos? Volverán a figurar como pendientes.`;
-    if (!window.confirm(msg)) return;
+    if (confirmar && !window.confirm(msg)) return;
     setMarcando(true);
     try {
       let n = 0;
@@ -734,6 +737,23 @@ export function LiquidacionClienteDialog({
       ]);
     } catch (e: any) {
       toast.error("No se pudo actualizar: " + (e?.message || e));
+    } finally {
+      setMarcando(false);
+    }
+  };
+  const hacerExcel = quiereExcel && resumen.length > 0;
+  const textoAccion = textoAccionLiquidacion(hacerExcel, quiereLiquidar, totalAMarcar);
+  const ejecutar = async () => {
+    const liquidar = quiereLiquidar && totalAMarcar > 0;
+    if (liquidar && !window.confirm(`Vas a marcar como LIQUIDADOS:\n\n• ${totalAMarcar} remitos\n• ${selectedClientes.size} ${selectedClientes.size === 1 ? "cliente" : "clientes"}\n• Período: ${periodo}\n• Importe: $${totales.precioTotal.toLocaleString("es-AR")}\n\nDejarán de aparecer en las próximas liquidaciones. ¿Confirmás?`)) return;
+    setMarcando(true);
+    try {
+      if (hacerExcel) {
+        let ok = false;
+        try { ok = await exportarExcel(); } catch (e: any) { toast.error("No se pudo exportar el Excel: " + (e?.message || e)); }
+        if (!ok) { if (liquidar) toast.error("No se marcó ningún remito como liquidado."); return; }
+      }
+      if (liquidar) { await marcarLiquidados(true, false); setQuiereLiquidar(false); }
     } finally {
       setMarcando(false);
     }
@@ -916,13 +936,6 @@ export function LiquidacionClienteDialog({
                   </TableBody>
                 </Table>
               </div>
-
-              <div className="flex justify-end">
-                <Button onClick={exportarExcel} variant="outline" className="gap-2">
-                  <Download className="w-4 h-4" />
-                  Exportar Excel
-                </Button>
-              </div>
             </>
           )}
 
@@ -932,16 +945,28 @@ export function LiquidacionClienteDialog({
           {hasSelection && yaLiquidadosEnSeleccion > 0 && (
             <p className="text-sm text-destructive">Atención: {yaLiquidadosEnSeleccion} remitos de esta liquidación ya figuran como liquidados.</p>
           )}
-          {hasSelection && totalAMarcar > 0 && (
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3">
-              <p className="text-xs text-muted-foreground max-w-xs">Usalo solo cuando la liquidación ya esté cerrada: los remitos marcados dejan de aparecer en las próximas.</p>
-              <div className="flex flex-wrap gap-2">
-              {esAdmin && yaLiquidadosEnSeleccion > 0 && (
-                <Button variant="ghost" disabled={marcando} onClick={() => marcarLiquidados(false)}>Desmarcar liquidados</Button>
-              )}
-              <Button variant="outline" disabled={marcando} onClick={() => marcarLiquidados(true)}>
-                {marcando && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Marcar {totalAMarcar} remitos como liquidados
-              </Button>
+          {hasSelection && (resumen.length > 0 || totalAMarcar > 0) && (
+            <div className="mt-6 rounded-md border p-3 space-y-3">
+              <span className="text-sm font-medium text-foreground block">¿Qué querés hacer con esta liquidación?</span>
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <Checkbox checked={quiereExcel} disabled={resumen.length === 0} onCheckedChange={(v) => setQuiereExcel(!!v)} />
+                Exportar Excel
+              </label>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <Checkbox className="mt-0.5" checked={quiereLiquidar} disabled={totalAMarcar === 0} onCheckedChange={(v) => setQuiereLiquidar(!!v)} />
+                <span>
+                  Marcar los remitos como liquidados
+                  <span className="block text-xs text-muted-foreground">Dejan de aparecer en las próximas liquidaciones.</span>
+                </span>
+              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {esAdmin && yaLiquidadosEnSeleccion > 0 ? (
+                  <Button variant="link" size="sm" className="px-0 text-muted-foreground" disabled={marcando} onClick={() => marcarLiquidados(false)}>Desmarcar liquidados</Button>
+                ) : <span />}
+                <Button disabled={marcando || !textoAccion} onClick={ejecutar} className="gap-2">
+                  {marcando ? <Loader2 className="w-4 h-4 animate-spin" /> : hacerExcel ? <Download className="w-4 h-4" /> : null}
+                  {textoAccion || "Elegí al menos una opción"}
+                </Button>
               </div>
             </div>
           )}
