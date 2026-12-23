@@ -85,3 +85,17 @@ export function paraLiquidar<T extends { liquidado?: boolean | null }>(rows: T[]
   const yaLiquidados = rows.filter((r) => !!r.liquidado);
   return { rows: incluirLiquidados ? rows : rows.filter((r) => !r.liquidado), yaLiquidados: yaLiquidados.length };
 }
+
+/** Remitos ya liquidados que quedan fuera de la liquidación: solo de los tipos tildados y dentro del rango de fechas. */
+export function contarLiquidadosExcluidos(
+  viajes: { liquidado?: boolean | null; fecha: string | null }[],
+  otros: { liquidado?: boolean | null; fecha: string | null; seccion: string; remitoId: string }[],
+  secciones: Set<string>,
+  desde?: string,
+  hasta?: string,
+) {
+  const dentro = (f: string | null) => (!desde && !hasta) || (!!f && (!desde || f >= desde) && (!hasta || f <= hasta));
+  const nViajes = secciones.has("Viajes") ? viajes.filter((r) => !!r.liquidado && dentro(r.fecha)).length : 0;
+  const nOtros = new Set(otros.filter((r) => !!r.liquidado && secciones.has(r.seccion) && dentro(r.fecha)).map((r) => r.remitoId)).size;
+  return nViajes + nOtros;
+}

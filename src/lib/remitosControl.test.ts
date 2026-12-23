@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advertenciaGuardado, idsFiltrados, paraLiquidar, resumenControl } from "./remitosControl";
+import { advertenciaGuardado, contarLiquidadosExcluidos, idsFiltrados, paraLiquidar, resumenControl } from "./remitosControl";
 
 const rows = [
   { id: "a", cliente: "ACME", obra: "101 - Ruta", importe: 1000, liquidado: true },
@@ -33,5 +33,29 @@ describe("controles de remitos", () => {
   it("advierte al guardar sin precio u obra", () => {
     expect(advertenciaGuardado({ importe: 10, obra: "x" })).toBeNull();
     expect(advertenciaGuardado({ importe: 0, obra: "" })).toBe("El remito queda sin precio ni obra. ¿Guardarlo igual?");
+  });
+});
+
+describe("contarLiquidadosExcluidos", () => {
+  const viajes = [
+    { liquidado: true, fecha: "2026-12-17" },
+    { liquidado: false, fecha: "2026-12-17" },
+    { liquidado: true, fecha: "2026-11-30" },
+  ];
+  const otros = [
+    { liquidado: true, fecha: "2026-12-16", seccion: "Cantera", remitoId: "c1" },
+    { liquidado: true, fecha: "2026-12-22", seccion: "Cantera", remitoId: "c2" },
+    { liquidado: true, fecha: "2026-12-18", seccion: "Materiales", remitoId: "m1" },
+    { liquidado: true, fecha: "2026-12-18", seccion: "Materiales", remitoId: "m1" },
+    { liquidado: false, fecha: "2026-12-18", seccion: "Cantera", remitoId: "c3" },
+    { liquidado: true, fecha: "2026-12-15", seccion: "Cantera", remitoId: "c4" },
+  ];
+  it("cuenta solo los tipos tildados", () => {
+    expect(contarLiquidadosExcluidos(viajes, otros, new Set(["Cantera"]), "2026-12-16", "2026-12-31")).toBe(2);
+    expect(contarLiquidadosExcluidos(viajes, otros, new Set(["Viajes", "Materiales"]), "2026-12-16", "2026-12-31")).toBe(2);
+  });
+  it("respeta el rango de fechas y cuenta todo sin fechas", () => {
+    expect(contarLiquidadosExcluidos(viajes, otros, new Set(["Viajes", "Materiales", "Cantera"]), "2026-12-16", "2026-12-31")).toBe(4);
+    expect(contarLiquidadosExcluidos(viajes, otros, new Set(["Viajes", "Materiales", "Cantera"]))).toBe(6);
   });
 });

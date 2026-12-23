@@ -32,7 +32,7 @@ import { toast } from "sonner";
 import ExcelJS from "exceljs";
 import { useQuery } from "@tanstack/react-query";
 import { fetchRenglonesOtros } from "@/lib/remitosOtros";
-import { paraLiquidar } from "@/lib/remitosControl";
+import { contarLiquidadosExcluidos, paraLiquidar } from "@/lib/remitosControl";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -705,11 +705,15 @@ export function LiquidacionClienteDialog({
   };
   const totalAMarcar = idsPorTipo.viajes.length + idsPorTipo.materiales.length + idsPorTipo.maquinas.length + idsPorTipo.cantera.length;
   const yaLiquidadosEnSeleccion = viajesIncluidos.filter((r) => r.liquidado).length + new Set(otrosCliente.filter((r) => r.liquidado).map((r) => r.remitoId)).size;
-  const excluidosLiquidados = incluirLiquidados ? 0 : paraLiquidar(remitosBase.filter((r) => enRango(r.fecha, desde, hasta)), false).yaLiquidados + new Set(otrosAll.filter((r) => r.liquidado && enRango(r.fecha, desde, hasta)).map((r) => r.remitoId)).size;
+  const excluidosLiquidados = incluirLiquidados ? 0 : contarLiquidadosExcluidos(remitosBase, otrosAll, secciones, desde, hasta);
   const sinPrecioSeleccion = viajesIncluidos.filter((r) => !((r.precio_total || 0) + totalItems(itemsMap[r.id]))).length + new Set(otrosCliente.filter((r) => !r.importe).map((r) => r.remitoId)).size;
   const marcarLiquidados = async (valor: boolean) => {
     if (!totalAMarcar) return;
-    const msg = valor ? `¿Marcar ${totalAMarcar} remitos como liquidados?` : `¿Desmarcar ${totalAMarcar} remitos? Volverán a figurar como pendientes.`;
+    const dmy = (f: string) => f.split("-").reverse().join("/");
+    const periodo = desde || hasta ? `${desde ? dmy(desde) : "inicio"} al ${hasta ? dmy(hasta) : "hoy"}` : "todas las fechas";
+    const msg = valor
+      ? `Vas a marcar como LIQUIDADOS:\n\n• ${totalAMarcar} remitos\n• ${selectedClientes.size} ${selectedClientes.size === 1 ? "cliente" : "clientes"}\n• Período: ${periodo}\n• Importe: $${totales.precioTotal.toLocaleString("es-AR")}\n\nDejarán de aparecer en las próximas liquidaciones. ¿Confirmás?`
+      : `¿Desmarcar ${totalAMarcar} remitos? Volverán a figurar como pendientes.`;
     if (!window.confirm(msg)) return;
     setMarcando(true);
     try {
@@ -768,7 +772,7 @@ export function LiquidacionClienteDialog({
               <Checkbox checked={incluirLiquidados} onCheckedChange={(v) => { setIncluirLiquidados(!!v); setTypesInitialized(false); }} />
               Incluir remitos ya liquidados
             </label>
-            {excluidosLiquidados > 0 && <p className="text-xs text-muted-foreground mt-1">{excluidosLiquidados} remitos del período ya están liquidados y no se incluyen.</p>}
+            {excluidosLiquidados > 0 && <p className="text-sm font-medium text-destructive mt-2">{excluidosLiquidados} remitos del período ya están liquidados y no se incluyen.</p>}
           </div>
           {/* Clientes multi-select with search */}
           <div>
@@ -804,7 +808,12 @@ export function LiquidacionClienteDialog({
             <div className="rounded-md border max-h-60 overflow-y-auto bg-card">
               {filteredClientes.length === 0 ? (
                 <div className="px-3 py-6 text-sm text-muted-foreground text-center">
-                  {clientesUnicos.length === 0 ? "No hay datos" : "No se encontraron clientes"}
+                  {clientesUnicos.length > 0 ? "No se encontraron clientes" : cargandoOtros ? "Cargando remitos…" : excluidosLiquidados > 0 ? (
+                    <div className="space-y-3">
+                      <p className="text-foreground">Los {excluidosLiquidados} remitos de este período ya están liquidados.</p>
+                      <Button variant="outline" size="sm" onClick={() => { setIncluirLiquidados(true); setTypesInitialized(false); }}>Mostrar remitos ya liquidados</Button>
+                    </div>
+                  ) : "No hay remitos en estas fechas para los tipos elegidos"}
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
@@ -924,13 +933,16 @@ export function LiquidacionClienteDialog({
             <p className="text-sm text-destructive">Atención: {yaLiquidadosEnSeleccion} remitos de esta liquidación ya figuran como liquidados.</p>
           )}
           {hasSelection && totalAMarcar > 0 && (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3">
+              <p className="text-xs text-muted-foreground max-w-xs">Usalo solo cuando la liquidación ya esté cerrada: los remitos marcados dejan de aparecer en las próximas.</p>
+              <div className="flex flex-wrap gap-2">
               {esAdmin && yaLiquidadosEnSeleccion > 0 && (
                 <Button variant="ghost" disabled={marcando} onClick={() => marcarLiquidados(false)}>Desmarcar liquidados</Button>
               )}
-              <Button disabled={marcando} onClick={() => marcarLiquidados(true)}>
+              <Button variant="outline" disabled={marcando} onClick={() => marcarLiquidados(true)}>
                 {marcando && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}Marcar {totalAMarcar} remitos como liquidados
               </Button>
+              </div>
             </div>
           )}
           {hasSelection && remitosCliente.length === 0 && otrosCliente.length === 0 && (
